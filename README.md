@@ -87,3 +87,16 @@ To complete your issue you’re going to need a branch for the issue. All your b
 Before making your pull request, **make sure you run all tests and run `npm run build`.** Any code you’re proposing to commit is expected to be in a functional state.
 
 Pull requests can be created on Github. Link the issue. This can be done by added closes #<issue_number> in your PR description.
+
+### Merging changes from main into your branch
+
+Sometimes, while you're working on your branch, someone will make changes that are merged to main and you might need those changes into your branch.
+
+- In the Source Control tab, hover over "Changes" to select the 3 dots and click.
+- Select `Fetch` to get the latest commits from GitHub without changing your local branches yet.
+- This will pull the updates from main into your local Git history.
+- In the bottom-left branch menu, select the branch you want to update (if you're not already on it).
+- Open the Command Palette: `Ctrl` + `Shift` +`P` (Windows) or `Cmd` + `Shift`+ `P` (Mac).
+- Type Git: Merge Branch → select it.
+- Select main as the branch to merge into your current branch.
+- VS Code will attempt the merge. If there are conflicts, the editor will show you in the GUI with options to accept changes.
