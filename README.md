@@ -1,0 +1,77 @@
+# Campus Classroom Booking System
+
+A Next.js application for booking classrooms at IT Campus when they're not in use.
+
+## Tech Stack
+
+- **Frontend/Backend**: Next.js 14 (App Router) + TypeScript
+- **Styling**: Tailwind CSS
+- **Database**: Supabase (PostgreSQL)
+- **Deployment**: Vercel + Supabase Cloud
+
+## Prerequisites
+
+- Node.js 18+ and npm
+- Git
+- A Supabase account (free tier is fine)
+
+## Getting Started
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/threehappypenguins/campus-booking.git
+cd campus-booking
+```
+
+### 2. Install Dependencies
+
+```bash
+npm install
+```
+
+### 3. Prepare your .env file
+
+Bash/zsh:
+```bash
+cp .env.example .env.local
+```
+
+Powershell:
+```powershell
+copy .env.example .env.local
+```
+
+### 4. Obtaining the Supabase API keys
+
+- Make sure you're logged into Supabase
+- Navigate to the [Data API](https://supabase.com/dashboard/project/zjsfemduiqiussyttviq/settings/api) page and copy the Project URL and paste it into `.env.local`
+- Navigate to the the [API Keys](https://supabase.com/dashboard/project/zjsfemduiqiussyttviq/settings/api-keys/legacy) page and copy the `anon` `public` key and paste it into `.env.local`
+
+**Never commit your .env file to Git!** It's already in .gitignore.
+
+### 5. Start the Development Environment
+
+To run the development server:
+
+```bash
+npm run dev
+# or
+yarn dev
+# or
+pnpm dev
+# or
+bun dev
+```
+
+### 6. Verify Everything Works
+
+Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+
+## Database Setup (For Database People)
+
+### Using Supabase Dashboard
+
+1. Go to the Supabase project > [SQL Editor](https://supabase.com/dashboard/project/zjsfemduiqiussyttviq/sql/new)
+2. Paste and run the SQL from `supabase/schema.sql`
+3. Use the Table Editor to view/modify data
