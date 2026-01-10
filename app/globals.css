@@ -1,8 +1,54 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Core brand colors */
+  --color-primary: #005daa;   /* NSCC deep blue */
+  --color-primary-light: #4da3ff;
+  --color-primary-dark: #004477;
+
+  /* Accent colors */
+  --color-accent: #00a6d6;    /* NSCC aqua accent */
+  --color-accent-light: #5cd8ff;
+  --color-accent-dark: #1b5c8c;
+
+  /* Neutral palette */
+  --color-bg: #ffffff;
+  --color-bg-muted: #f5f7fa;
+  --color-surface: #ffffff;
+  --color-border: #d0d7e2;
+
+  --color-text: #1a1a1a;
+  --color-text-muted: #5a6a7a;
+
+  /* Semantic colors */
+  --color-success: #2e8b57;
+  --color-warning: #e6a100;
+  --color-error: #d64545;
+
+  --font-family-base: var(--font-nunito), sans-serif;
+
+  /* Typography scale */
+  --font-size-base: 16px;
+  --font-scale: 1;
+}
+
+/* Dark mode */
+[data-theme="dark"] {
+  --color-bg: #0f172a;
+  --color-bg-muted: #1e293b;
+  --color-surface: #1e293b;
+  --color-border: #334155;
+
+  --color-text: #f1f5f9;
+  --color-text-muted: #94a3b8;
+
+  --color-primary: #4da3ff;
+  --color-primary-light: #8ccaff;
+  --color-primary-dark: #1e4f7a;
+
+  --color-accent: #5cd8ff;
+  --color-accent-light: #a8ecff;
+  --color-accent-dark: #2aa7c7;
 }
 
 @theme inline {
@@ -12,15 +58,18 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/*
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
   }
 }
+*/
 
 body {
+  font-family: var(--font-family-base);
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }
+
