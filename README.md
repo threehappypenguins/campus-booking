@@ -75,3 +75,15 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 1. Go to the Supabase project > [SQL Editor](https://supabase.com/dashboard/project/zjsfemduiqiussyttviq/sql/new)
 2. Paste and run the SQL from `supabase/schema.sql`
 3. Use the Table Editor to view/modify data
+
+## Completing Issues
+
+To complete your issue you’re going to need a branch for the issue. All your branches should be created from dev, not main. You can do either git checkout -b <branch_name> dev on the command line or you can use VS Code’s visual tool. Click on the branch name on the bottom left of your editor and it will pop up a box at the top that has an option "Create new branch from…"
+
+![VS Code Branch Menu](https://i.imgur.com/b73Heo9.png)
+
+![VS Code Branch Menu](https://i.imgur.com/J8jxmHM.png)
+
+Before making your pull request, **make sure you run all tests and run `npm run build`.** Any code you’re proposing to commit is expected to be in a functional state.
+
+Pull requests can be created on Github. Link the issue. This can be done by added closes #<issue_number> in your PR description.
