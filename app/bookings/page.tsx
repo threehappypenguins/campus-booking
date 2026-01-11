@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { ArrowLeft, Calendar, Clock, MapPin, DotsThreeVertical, House, MapTrifold, Bookmark, Gear } from 'phosphor-react';
+import { useState, useEffect, useRef } from 'react';
+import { ArrowLeft, Calendar, Clock, MapPin, DotsThreeVertical, House, MapTrifold, Bookmark, Gear, Pencil, X } from 'phosphor-react';
 import { Booking } from '@/app/api/bookings/route';
 
 interface BookingsData {
@@ -14,10 +14,29 @@ export default function BookingsPage() {
   const [bookings, setBookings] = useState<BookingsData>({ upcoming: [], past: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const menuRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
 
   useEffect(() => {
     fetchBookings();
   }, []);
+
+  // Close menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (openMenuId && menuRefs.current[openMenuId]) {
+        const menuElement = menuRefs.current[openMenuId];
+        if (menuElement && !menuElement.contains(event.target as Node)) {
+          setOpenMenuId(null);
+        }
+      }
+    };
+
+    if (openMenuId) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => document.removeEventListener('mousedown', handleClickOutside);
+    }
+  }, [openMenuId]);
 
   const fetchBookings = async () => {
     try {
@@ -74,6 +93,50 @@ export default function BookingsPage() {
     if (!wing) return 'IT Campus';
     // Extract building name from wing (e.g., "D-Wing" -> "IT Campus")
     return 'IT Campus';
+  };
+
+  const handleMenuToggle = (bookingId: string) => {
+    setOpenMenuId(openMenuId === bookingId ? null : bookingId);
+  };
+
+  const handleEdit = (booking: Booking) => {
+    setOpenMenuId(null);
+    // TODO: Navigate to edit page or open edit modal
+    console.log('Edit booking:', booking);
+    alert(`Edit booking: ${booking.room.room_number}\nThis feature will be implemented soon.`);
+  };
+
+  const handleCancel = async (booking: Booking) => {
+    setOpenMenuId(null);
+    
+    if (!confirm(`Are you sure you want to cancel your booking for ${booking.room.room_number}?`)) {
+      return;
+    }
+
+    // Optimistically remove from UI
+    setBookings((prev) => ({
+      upcoming: prev.upcoming.filter((b) => b.id !== booking.id),
+      past: prev.past.filter((b) => b.id !== booking.id),
+    }));
+
+    try {
+      const response = await fetch(`/api/bookings/${booking.id}`, {
+        method: 'DELETE',
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || 'Failed to cancel booking');
+      }
+
+      // Refresh bookings list to ensure consistency
+      await fetchBookings();
+    } catch (err) {
+      // Revert optimistic update on error
+      await fetchBookings();
+      setError(err instanceof Error ? err.message : 'Failed to cancel booking');
+    }
   };
 
   const currentBookings = activeTab === 'upcoming' ? bookings.upcoming : bookings.past;
@@ -192,16 +255,61 @@ export default function BookingsPage() {
 
                     {/* Booking Details */}
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between mb-2">
+                      <div className="flex items-start justify-between mb-2 relative">
                         <h3 className="font-bold text-lg" style={{ color: 'var(--color-text)' }}>
                           {booking.room.room_number}
                         </h3>
-                        <button
-                          className="p-1 rounded hover:bg-gray-100 transition"
-                          style={{ color: 'var(--color-text-muted)' }}
-                        >
-                          <DotsThreeVertical size={20} weight="bold" />
-                        </button>
+                        <div className="relative" ref={(el) => { menuRefs.current[booking.id] = el; }}>
+                          <button
+                            onClick={() => handleMenuToggle(booking.id)}
+                            className="p-1 rounded hover:bg-gray-100 transition"
+                            style={{ color: 'var(--color-text-muted)' }}
+                          >
+                            <DotsThreeVertical size={20} weight="bold" />
+                          </button>
+                          
+                          {/* Dropdown Menu */}
+                          {openMenuId === booking.id && (
+                            <div
+                              className="absolute right-0 mt-1 w-40 rounded-lg shadow-lg z-20 py-1"
+                              style={{
+                                backgroundColor: 'var(--color-bg)',
+                                border: '1px solid var(--color-border)',
+                              }}
+                            >
+                              {activeTab === 'upcoming' && (
+                                <>
+                                  <button
+                                    onClick={() => handleEdit(booking)}
+                                    className="w-full px-4 py-2 text-left flex items-center gap-2 hover:bg-gray-100 transition"
+                                    style={{ color: 'var(--color-text)' }}
+                                  >
+                                    <Pencil size={16} weight="regular" />
+                                    <span>Edit</span>
+                                  </button>
+                                  <button
+                                    onClick={() => handleCancel(booking)}
+                                    className="w-full px-4 py-2 text-left flex items-center gap-2 hover:bg-gray-100 transition"
+                                    style={{ color: 'var(--color-error)' }}
+                                  >
+                                    <X size={16} weight="regular" />
+                                    <span>Cancel</span>
+                                  </button>
+                                </>
+                              )}
+                              {activeTab === 'past' && (
+                                <button
+                                  onClick={() => handleEdit(booking)}
+                                  className="w-full px-4 py-2 text-left flex items-center gap-2 hover:bg-gray-100 transition"
+                                  style={{ color: 'var(--color-text)' }}
+                                >
+                                  <Pencil size={16} weight="regular" />
+                                  <span>View Details</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       <div className="space-y-1 mb-3">
