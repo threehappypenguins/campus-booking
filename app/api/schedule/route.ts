@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SCHEDULE_DATA } from '@/lib/scheduleData';
+import { getDayOfWeek } from '@/lib/availability';
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const targetDay = new Date(date).getDay();
+  const targetDay = getDayOfWeek(date);
 
   let filtered = SCHEDULE_DATA;
 
