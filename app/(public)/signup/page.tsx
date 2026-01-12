@@ -13,8 +13,8 @@ export default function SignupPage() {
 
   const handleSignup = (e: React.FormEvent) => {
     e.preventDefault();
-    // Mock signup - just redirect to schedule page
-    router.push('/schedule');
+    // Mock signup - just redirect to dashboard page
+    router.push('/dashboard');
   };
 
   return (
