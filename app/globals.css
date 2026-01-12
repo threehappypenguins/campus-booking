@@ -54,6 +54,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-bg-muted: var(--color-bg-muted);
+  --color-bg: var(--color-bg);
+  --color-border-mnav: var(--color-border);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

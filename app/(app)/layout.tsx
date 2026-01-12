@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { House, MapTrifold, CalendarCheck, Gear } from 'phosphor-react';
+import Image from "next/image";
 
 export default function AppLayout({
   children,
@@ -25,25 +26,33 @@ export default function AppLayout({
 
   return (
     <div className="min-h-screen flex flex-col">
+      {/* Mobile Navigation - Top (Logo Only) */}
+      <nav
+        className="md:hidden bg-[#005daa] border-b border-[#334155] flex items-center justify-center px-6 py-4 shadow-sm"
+      >
+        <Image
+          src="/logo.png"
+          alt="Spacebook logo"
+          width={200}
+          height={53}
+          priority
+        />
+      </nav>
+
       {/* Desktop Navigation - Top */}
       <nav
-        className="hidden md:flex items-center justify-between px-6 py-4 shadow-sm"
-        style={{
-          backgroundColor: 'var(--color-bg)',
-          borderBottom: `1px solid var(--color-border)`,
-        }}
+        className="bg-[#005daa] border-b border-[##334155] hidden md:flex items-center justify-between px-6 py-4 shadow-sm"
       >
         {/* Logo */}
         <div className="flex items-center gap-3">
-          <div
-            className="w-10 h-10 rounded-lg flex items-center justify-center"
-            style={{ backgroundColor: 'var(--color-primary)' }}
-          >
-            <span className="text-white font-bold text-lg">RF</span>
-          </div>
-          <span className="text-xl font-bold" style={{ color: 'var(--color-text)' }}>
-            RoomFlow
-          </span>
+          <Image
+            src="/logo.png"
+            alt="Spacebook logo"
+            width={200}
+            height={53}
+            priority
+            className="flex items-center justify-center"
+          />
         </div>
 
         {/* Nav Links */}
@@ -52,15 +61,15 @@ export default function AppLayout({
             const isActive = pathname === item.href;
             return (
               <button
+                type="button"
                 key={item.href}
                 onClick={() => !isActive && router.push(item.href)}
-                className={`px-4 py-2 rounded-lg transition-all font-medium  ${
-                  isActive ? 'cursor-default' : 'cursor-pointer hover:shadow-md'
-                }`}
-                style={{
-                  backgroundColor: isActive ? 'var(--color-primary)' : 'transparent',
-                  color: isActive ? 'var(--color-bg)' : 'var(--color-text-muted)',
-                }}
+                className={`px-4 py-2 rounded-lg transition-all font-medium
+    ${isActive
+                    ? 'bg-white text-[#005daa] cursor-default'
+                    : 'bg-transparent text-white cursor-pointer hover:bg-[#00a6d6] hover:shadow-md'
+                  }
+  `}
               >
                 {item.label}
               </button>
@@ -70,14 +79,14 @@ export default function AppLayout({
 
         {/* User Info & Logout */}
         <div className="flex flex-col items-end gap-0.5">
-          <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-            Logged in as: <span className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>student@nscc.ca</span>
+          <span className="text-sm text-gray-100">
+            Logged in as: <span className="text-base font-semibold text-white">student@nscc.ca</span>
           </span>
-          
+
           <button
+            type="button"
             onClick={handleLogout}
-            className="text-sm font-medium transition-colors hover:underline mt-1 cursor-pointer"
-            style={{ color: 'var(--color-primary)' }}
+            className="text-sm text-gray-100 font-medium transition-colors hover:underline mt-1 cursor-pointer"
           >
             Logout
           </button>
@@ -85,17 +94,13 @@ export default function AppLayout({
       </nav>
 
       {/* Main Content Area */}
-      <main className="flex-grow pb-20 md:pb-0" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
+      <main className="grow pb-20 md:pb-0 bg-color-bg-muted">
         {children}
       </main>
 
       {/* Mobile Navigation - Bottom */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 flex items-center justify-around py-3 shadow-lg"
-        style={{
-          backgroundColor: 'var(--color-bg)',
-          borderTop: `1px solid var(--color-border)`,
-        }}
+        className="md:hidden fixed bottom-0 left-0 right-0 flex items-center justify-around py-3 shadow-lg bg-bg border-t border-border-mnav"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -103,12 +108,10 @@ export default function AppLayout({
 
           return (
             <button
+              type="button"
               key={item.href}
               onClick={() => router.push(item.href)}
-              className="flex flex-col items-center gap-1 px-4 py-2 rounded-lg transition-all min-w-[70px]"
-              style={{
-                backgroundColor: isActive ? 'var(--color-primary)' : 'transparent',
-              }}
+              className={`flex flex-col items-center gap-1 px-4 py-2 rounded-lg transition-all min-w-17.5 ${isActive ? 'bg-(--color-primary)' : 'bg-transparent'}`}
             >
               <Icon
                 size={24}
@@ -116,10 +119,7 @@ export default function AppLayout({
                 color={isActive ? 'var(--color-bg)' : 'var(--color-text-muted)'}
               />
               <span
-                className="text-xs font-medium"
-                style={{
-                  color: isActive ? 'var(--color-bg)' : 'var(--color-text-muted)',
-                }}
+                className={`text-xs font-medium ${isActive ? 'text-bg' : 'text-(--color-text-muted)'}`}
               >
                 {item.label}
               </span>
@@ -130,14 +130,9 @@ export default function AppLayout({
 
       {/* Desktop Footer */}
       <footer
-        className="hidden md:block py-4 text-center text-sm"
-        style={{
-          backgroundColor: 'var(--color-bg)',
-          borderTop: `1px solid var(--color-border)`,
-          color: 'var(--color-text-muted)',
-        }}
+        className="hidden md:block py-4 text-center text-sm bg-bg border-t border-border-mnav text-(--color-text-muted)"
       >
-        © 2026 RoomFlow. All rights reserved.
+        © 2026 Spacebook. All rights reserved.
       </footer>
     </div>
   );
