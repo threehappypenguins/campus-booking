@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, Calendar, Clock, MapPin, DotsThreeVertical, House, MapTrifold, Bookmark, Gear, Pencil, X } from 'phosphor-react';
+import { Calendar, Clock, MapPin, DotsThreeVertical, Pencil, X } from 'phosphor-react';
 import { Booking } from '@/app/api/bookings/route';
 
 interface BookingsData {
@@ -144,26 +144,12 @@ export default function BookingsPage() {
   const pastCount = bookings.past.length;
 
   return (
-    <main
-      className="min-h-screen flex flex-col"
-      style={{
-        backgroundColor: 'var(--color-bg)',
-      }}
-    >
+    <div className="flex flex-col" style={{ backgroundColor: 'var(--color-bg)' }}>
       {/* Header */}
-      <div className="sticky top-0 z-10 p-4 pb-2" style={{ backgroundColor: 'var(--color-bg)' }}>
-        <div className="flex items-center gap-4 mb-4">
-          <button
-            onClick={() => window.history.back()}
-            className="p-2 rounded-lg hover:bg-gray-100 transition"
-            style={{ color: 'var(--color-text)' }}
-          >
-            <ArrowLeft size={24} weight="bold" />
-          </button>
-          <h1 className="text-2xl font-bold" style={{ color: 'var(--color-text)' }}>
-            My Bookings
-          </h1>
-        </div>
+      <div className="p-4 pb-2">
+        <h1 className="text-2xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>
+          My Bookings
+        </h1>
 
         {/* Tabs */}
         <div className="flex gap-2">
@@ -201,7 +187,7 @@ export default function BookingsPage() {
       </div>
 
       {/* Content */}
-      <div className="flex-1 p-4 pb-20">
+      <div className="flex-1 p-4">
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <p style={{ color: 'var(--color-text-muted)' }}>Loading bookings...</p>
@@ -355,48 +341,6 @@ export default function BookingsPage() {
           </div>
         )}
       </div>
-
-      {/* Bottom Navigation */}
-      <nav
-        className="fixed bottom-0 left-0 right-0 border-t flex items-center justify-around py-2"
-        style={{
-          backgroundColor: 'var(--color-bg)',
-          borderColor: 'var(--color-border)',
-        }}
-      >
-        <a
-          href="/"
-          className="flex flex-col items-center gap-1 py-2 px-4 rounded-lg transition"
-          style={{ color: 'var(--color-text-muted)' }}
-        >
-          <House size={24} weight="regular" />
-          <span className="text-xs">Home</span>
-        </a>
-        <a
-          href="/map"
-          className="flex flex-col items-center gap-1 py-2 px-4 rounded-lg transition"
-          style={{ color: 'var(--color-text-muted)' }}
-        >
-          <MapTrifold size={24} weight="regular" />
-          <span className="text-xs">Map</span>
-        </a>
-        <a
-          href="/bookings"
-          className="flex flex-col items-center gap-1 py-2 px-4 rounded-lg transition"
-          style={{ color: 'var(--color-primary)' }}
-        >
-          <Bookmark size={24} weight="fill" />
-          <span className="text-xs font-semibold">Bookings</span>
-        </a>
-        <a
-          href="/settings"
-          className="flex flex-col items-center gap-1 py-2 px-4 rounded-lg transition"
-          style={{ color: 'var(--color-text-muted)' }}
-        >
-          <Gear size={24} weight="regular" />
-          <span className="text-xs">Settings</span>
-        </a>
-      </nav>
-    </main>
+    </div>
   );
 }
