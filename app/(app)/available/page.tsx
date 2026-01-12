@@ -147,12 +147,7 @@ export default function AvailablePage() {
   };
 
   return (
-    <main
-      className="min-h-screen p-4 md:p-8"
-      style={{
-        backgroundColor: 'var(--color-bg-muted)',
-      }}
-    >
+    <div className="p-4 md:p-8" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <div className="mb-8">
@@ -416,6 +411,6 @@ export default function AvailablePage() {
           </div>
         )}
       </div>
-    </main>
+    </div>
   );
 }
