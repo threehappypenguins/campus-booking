@@ -118,7 +118,7 @@ export default function LoginPage() {
                         {/* Sign up link */}
                         <div className="text-center">
                             <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
-                                New to RoomFlow?{' '}
+                                New to Spacebook?{' '}
                                 <button
                                     type="button"
                                     onClick={() => router.push('/signup')}
