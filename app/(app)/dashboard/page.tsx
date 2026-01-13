@@ -5,91 +5,96 @@ import { useRouter } from 'next/navigation';
 import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal, MapPin, PaperPlaneTilt, UserPlus, Users, Check, Book, MapTrifold, Star, Desktop } from 'phosphor-react';
 import { ActionTile } from '../components/ActionTile';
 
-export default function DashboardPage() {
+interface Room {
+    room_number: string;
+    floor?: string | number;
+}
+
+interface Booking {
+    id: string | number;
+    start_time: string;
+    end_time: string;
+    room: Room;
+}
+
+interface BookingsApiResponse {
+    success: boolean;
+    data: {
+        upcoming: Booking[];
+    };
+}
+
+export default function DashboardPage(){
     const router = useRouter();
-    const [searchDate, setSearchDate] = useState(() => {
+    const [searchDate, setSearchDate] = useState<string>(() => {
         const today = new Date();
         return today.toISOString().split('T')[0];
     });
-    const [searchTime, setSearchTime] = useState('09:00');
-    const [duration, setDuration] = useState('0.5');
+    const [searchTime, setSearchTime] = useState<string>('09:00');
+    const [duration, setDuration] = useState<string>('0.5');
 
-    const [showMoreFilters, setShowMoreFilters] = useState(false);
+    const [showMoreFilters, setShowMoreFilters] = useState<boolean>(false);
     const [roomType, setRoomType] = useState<string[]>(['Classroom', 'Project Room']);
-    const [isPrivate, setIsPrivate] = useState(false);
+    const [isPrivate, setIsPrivate] = useState<boolean>(false);
     const [equipment, setEquipment] = useState<string[]>([]);
-    const [campus, setCampus] = useState('it-campus');
-    const [building, setBuilding] = useState('itc');
-    const [wing, setWing] = useState('D-Wing');
-    const [floor, setFloor] = useState('');
+    const [campus, setCampus] = useState<string>('it-campus');
+    const [building, setBuilding] = useState<string>('itc');
+    const [wing, setWing] = useState<string>('D-Wing');
+    const [floor, setFloor] = useState<string>('');
 
-    const handleSearch = () => {
-    const [hours, minutes] = searchTime.split(':').map(Number);
-    const durationHours = parseFloat(duration);
-    const endHours = hours + Math.floor(durationHours);
-    const endMinutes = minutes + ((durationHours % 1) * 60);
+    const handleSearch = (): void => {
+        const [hours, minutes] = searchTime.split(':').map(Number);
+        const durationHours = parseFloat(duration);
+        const endHours = hours + Math.floor(durationHours);
+        const endMinutes = minutes + ((durationHours % 1) * 60);
 
-    const finalEndHours = endHours + Math.floor(endMinutes / 60);
-    const finalEndMinutes = endMinutes % 60;
+        const finalEndHours = endHours + Math.floor(endMinutes / 60);
+        const finalEndMinutes = endMinutes % 60;
 
-    const endTime = `${String(finalEndHours).padStart(2, '0')}:${String(finalEndMinutes).padStart(2, '0')}`;
+        const endTime = `${String(finalEndHours).padStart(2, '0')}:${String(finalEndMinutes).padStart(2, '0')}`;
 
-    // Build query params
-    const params = new URLSearchParams({
-        date: searchDate,
-        startTime: searchTime,
-        endTime: endTime,
-        wing,
-        floor,
-        campus,
-        building,
-        isPrivate: isPrivate.toString(),
-        duration,
-        roomType: roomType.join(','),      // array -> comma-separated
-        equipment: equipment.join(','),    // array -> comma-separated
-    });
+        // Build query params
+        const params = new URLSearchParams({
+            date: searchDate,
+            startTime: searchTime,
+            endTime: endTime,
+            wing,
+            floor,
+            campus,
+            building,
+            isPrivate: isPrivate.toString(),
+            duration,
+            roomType: roomType.join(','),      // array -> comma-separated
+            equipment: equipment.join(','),    // array -> comma-separated
+        });
 
-    router.push(`/available?${params.toString()}`);
-};
+        router.push(`/available?${params.toString()}`);
+    };
 
-
-    const [activeBookings, setActiveBookings] = useState([]);
-    const [upcomingBookings, setUpcomingBookings] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [activeBookings, setActiveBookings] = useState<Booking[]>([]);
+    const [upcomingBookings, setUpcomingBookings] = useState<Booking[]>([]);
+    const [loading, setLoading] = useState<boolean>(true);
 
     useEffect(() => {
         fetchBookings();
     }, []);
 
-    const fetchBookings = async () => {
+    const fetchBookings = async (): Promise<void> => {
         try {
             const response = await fetch('/api/bookings?sample=true');
-            const result = await response.json();
+            const result: BookingsApiResponse = await response.json();
 
             if (result.success && result.data.upcoming) {
-                const now = new Date();
-                const active = [];
-                const upcoming = [];
+                const active: Booking[] = [];
+                const upcoming: Booking[] = [];
 
                 result.data.upcoming.forEach(booking => {
-                    const startTime = new Date(booking.start_time);
-                    const endTime = new Date(booking.end_time);
-
-
                     //for testing the first booking is active the rest are upcoming
                     if (active.length === 0) {
                         active.push(booking);
                     } else {
                         upcoming.push(booking);
                     }
-
-                    // if (now >= startTime && now <= endTime) {
-                    //     active.push(booking);
-                    // } else if (startTime > now) {
-                    //     upcoming.push(booking);
-                    // }
-
-
                 });
 
                 upcoming.sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
@@ -104,14 +109,14 @@ export default function DashboardPage() {
         }
     };
 
-    const formatDate = (dateString) => {
+    const formatDate = (dateString: string): { month: string; day: number } => {
         const date = new Date(dateString);
         const month = date.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
         const day = date.getDate();
         return { month, day };
     };
 
-    const formatTime = (dateString) => {
+    const formatTime = (dateString: string): string => {
         const date = new Date(dateString);
         return date.toLocaleTimeString('en-US', {
             hour: 'numeric',
@@ -121,7 +126,7 @@ export default function DashboardPage() {
     };
 
     return (
-        <div style={{ backgroundColor: 'var(--color-bg-muted)', margin: '-1px' }}>
+        <div style={{ backgroundColor: 'var(--color-bg-muted)', margin: -1 }}>
             {/* Header Section */}
             <div
                 className="p-6"
@@ -778,7 +783,7 @@ export default function DashboardPage() {
                 <div className="mx-auto max-w-[1074px]" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                     {/* Campus Map */}
                     <ActionTile
-                        label="Map Serach"
+                        label="Map Search"
                         icon={<MapTrifold size={24} weight="duotone" style={{ color: '#2196F3' }} />}
                         bgColor="#E3F2FD"
                         onClick={() => router.push('/map')}
@@ -811,12 +816,9 @@ export default function DashboardPage() {
                         onClick={() => router.push('/recent')}
                         disabled
                     />
-
-
                 </div>
             </div>
 
         </div>
     );
 }
-

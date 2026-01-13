@@ -1,3 +1,14 @@
+import { ReactNode } from 'react';
+
+interface ActionTileProps {
+    label: string;
+    icon: ReactNode;       // anything you can render as a React child
+    bgColor: string;
+    iconColor?: string;    // optional
+    onClick?: () => void;
+    disabled?: boolean;
+}
+
 export function ActionTile({
     label,
     icon,
@@ -5,7 +16,7 @@ export function ActionTile({
     iconColor,
     onClick,
     disabled = false,
-}) {
+}: ActionTileProps) {
     return (
         <button
             onClick={onClick}
@@ -23,7 +34,7 @@ export function ActionTile({
         >
             <div
                 className="w-12 h-12 rounded-full flex items-center justify-center"
-                style={{ backgroundColor: bgColor }}
+                style={{ backgroundColor: bgColor, color: iconColor }}
             >
                 {icon}
             </div>
@@ -33,3 +44,4 @@ export function ActionTile({
         </button>
     );
 }
+
