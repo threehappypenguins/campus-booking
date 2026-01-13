@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef, useMemo, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { House, Clock, Calendar, CaretDown, CaretUp, X } from 'phosphor-react';
 import { CLASSROOMS } from '@/lib/types';
 import { isTimeSlotAvailable, getScheduledClassesForDate, timeOverlaps } from '@/lib/availability';
@@ -63,6 +63,7 @@ const getClassroomsForFloor = (floor: number): string[] => {
 function InteractiveMapPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const pathname = usePathname();
   
   // Convert 24-hour format (HH:mm) to 12-hour format for display
   const convertTo12Hour = (time24: string): string => {
@@ -92,7 +93,9 @@ function InteractiveMapPageContent() {
   const [stylesApplied, setStylesApplied] = useState(false);
   const [classroomStatuses, setClassroomStatuses] = useState<Record<string, ClassroomStatus>>({});
   // On mobile: show menu by default when map isn't displayed, hide when map is displayed
-  const [showMenu, setShowMenu] = useState<boolean | null>(null); // null = auto based on floor, true/false = manual override
+  // If startTime is in URL (e.g., coming back from booking), show map by default on mobile (hide menu)
+  const hasStartTimeInUrl = !!searchParams.get('startTime');
+  const [showMenu, setShowMenu] = useState<boolean | null>(hasStartTimeInUrl ? false : null); // null = auto based on floor, true/false = manual override
   
   // Pan and zoom state
   const [scale, setScale] = useState(1);
@@ -178,8 +181,8 @@ function InteractiveMapPageContent() {
         setSvgContent(svgText);
         setLoading(false);
         setStylesApplied(false);
-        // Reset classroom statuses when SVG changes
-        setClassroomStatuses({});
+        // Don't reset classroom statuses - the availability check will re-run
+        // when svgContent changes (if date/startTime are set)
       })
       .catch(err => {
         console.error('❌ SVG fetch error:', err);
@@ -189,9 +192,15 @@ function InteractiveMapPageContent() {
   }, [floor]);
 
   // Check classroom availability when time is selected
+  // Also depends on svgContent to re-run when SVG loads from URL params
   useEffect(() => {
     if (!floor || !date || !startTime) {
       setClassroomStatuses({});
+      return;
+    }
+
+    // Wait for SVG to load before checking availability (needed when loading from URL params)
+    if (!svgContent) {
       return;
     }
 
@@ -236,7 +245,7 @@ function InteractiveMapPageContent() {
     };
 
     checkAvailability();
-  }, [floor, date, startTime, endTime]);
+  }, [floor, date, startTime, endTime, svgContent]);
 
   // Add wheel event listener with passive: false to allow preventDefault
   useEffect(() => {
@@ -273,6 +282,31 @@ function InteractiveMapPageContent() {
     }
   };
 
+  // Helper function to apply styles to a single classroom (without event listeners)
+  const applyBasicStylesToClassroom = (id: string, status: ClassroomStatus) => {
+    const classroom = document.getElementById(id);
+    if (!classroom) return false;
+
+    const color = getClassroomColor(status);
+    
+    // Apply styles
+    classroom.style.fill = color.fill;
+    classroom.style.stroke = color.stroke;
+    classroom.style.strokeWidth = '0.5';
+    classroom.style.transition = 'fill 0.2s ease';
+    classroom.dataset.status = status;
+    
+    if (status === 'available') {
+      classroom.style.cursor = 'pointer';
+      classroom.style.pointerEvents = 'auto';
+    } else {
+      classroom.style.cursor = 'not-allowed';
+      classroom.style.pointerEvents = 'none';
+    }
+    
+    return true;
+  };
+
   // Memoize the SVG HTML object to prevent re-renders when state changes
   const svgHtml = useMemo(() => {
     return svgContent ? { __html: svgContent } : { __html: '' };
@@ -292,46 +326,70 @@ function InteractiveMapPageContent() {
       classroom.style.fill = color.fill;
       classroom.style.stroke = color.stroke;
       classroom.style.strokeWidth = '0.5';
-      classroom.style.cursor = 'pointer';
       classroom.style.transition = 'fill 0.2s ease';
-      classroom.style.pointerEvents = 'auto';
       
-      // Only add event listeners once
-      if (!classroom.dataset.listenersAdded) {
-        classroom.dataset.listenersAdded = 'true';
+      // Store status in data attribute for click handler to check
+      classroom.dataset.status = status;
+      
+      // Only make available (green) classrooms clickable
+      if (status === 'available') {
+        classroom.style.cursor = 'pointer';
+        classroom.style.pointerEvents = 'auto';
         
-        classroom.addEventListener('mouseenter', function() {
-          this.style.fill = color.hover;
-        });
-        
-        classroom.addEventListener('mouseleave', function() {
-          this.style.fill = color.fill;
-        });
-        
-        classroom.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const roomId = id.toUpperCase();
+        // Only add event listeners once
+        if (!classroom.dataset.listenersAdded) {
+          classroom.dataset.listenersAdded = 'true';
           
-          // Build query parameters for /book page
-          const params = new URLSearchParams();
-          params.set('room', roomId);
+          classroom.addEventListener('mouseenter', function() {
+            // Only show hover effect if still available
+            if (this.dataset.status === 'available') {
+              this.style.fill = color.hover;
+            }
+          });
           
-          if (date) {
-            params.set('date', date);
-          }
+          classroom.addEventListener('mouseleave', function() {
+            const currentStatus = this.dataset.status as ClassroomStatus;
+            if (currentStatus) {
+              const currentColor = getClassroomColor(currentStatus);
+              this.style.fill = currentColor.fill;
+            }
+          });
           
-          if (startTime) {
-            const startTime24 = convertTo24Hour(startTime);
-            params.set('startTime', startTime24);
-          }
-          
-          if (endTime) {
-            const endTime24 = convertTo24Hour(endTime);
-            params.set('endTime', endTime24);
-          }
-          
-          router.push(`/book?${params.toString()}`);
-        });
+          classroom.addEventListener('click', (e) => {
+            e.stopPropagation();
+            
+            // Only allow navigation if classroom is available
+            if (classroom.dataset.status !== 'available') {
+              return;
+            }
+            
+            const roomId = id.toUpperCase();
+            
+            // Build query parameters for /book page
+            const params = new URLSearchParams();
+            params.set('room', roomId);
+            
+            if (date) {
+              params.set('date', date);
+            }
+            
+            if (startTime) {
+              const startTime24 = convertTo24Hour(startTime);
+              params.set('startTime', startTime24);
+            }
+            
+            if (endTime) {
+              const endTime24 = convertTo24Hour(endTime);
+              params.set('endTime', endTime24);
+            }
+            
+            router.push(`/book?${params.toString()}`);
+          });
+        }
+      } else {
+        // For in-progress (red) classrooms, make them non-clickable
+        classroom.style.cursor = 'not-allowed';
+        classroom.style.pointerEvents = 'none';
       }
       
       return true;
@@ -371,7 +429,28 @@ function InteractiveMapPageContent() {
     setTimeout(applyStyles, 300);
     setTimeout(applyStyles, 500);
 
-  }, [svgContent, classroomStatuses]);
+    // Use MutationObserver to watch for SVG changes and reapply styles
+    const svgWrapper = document.getElementById('svg-wrapper');
+    if (svgWrapper) {
+      const observer = new MutationObserver(() => {
+        // When SVG content changes, reapply styles
+        if (Object.keys(classroomStatuses).length > 0) {
+          setTimeout(applyStyles, 50);
+          setTimeout(applyStyles, 200);
+        }
+      });
+
+      observer.observe(svgWrapper, {
+        childList: true,
+        subtree: true,
+        attributes: false,
+      });
+
+      return () => {
+        observer.disconnect();
+      };
+    }
+  }, [svgContent, classroomStatuses, pathname]);
 
   // Zoom controls
   const handleZoomIn = () => {
@@ -459,33 +538,68 @@ function InteractiveMapPageContent() {
     setIsDragging(false);
   };
 
-  // Add 30 minutes to a time string (12-hour format)
-  const add30Minutes = (time12: string): string => {
+  // Calculate time difference in minutes between two times (12-hour format)
+  const calculateTimeDifference = (time1: string, time2: string): number => {
+    if (!time1 || !time2) return 0;
+    
+    const time1_24 = convertTo24Hour(time1);
+    const time2_24 = convertTo24Hour(time2);
+    
+    const [hours1, mins1] = time1_24.split(':').map(Number);
+    const [hours2, mins2] = time2_24.split(':').map(Number);
+    
+    const totalMinutes1 = hours1 * 60 + mins1;
+    const totalMinutes2 = hours2 * 60 + mins2;
+    
+    return totalMinutes2 - totalMinutes1;
+  };
+
+  // Add minutes to a time string (12-hour format)
+  const addMinutes = (time12: string, minutes: number): string => {
     if (!time12) return '';
     
     const time24 = convertTo24Hour(time12);
     const [hours, mins] = time24.split(':').map(Number);
-    const totalMinutes = hours * 60 + mins + 30;
+    const totalMinutes = hours * 60 + mins + minutes;
     const newHours = Math.floor(totalMinutes / 60);
     const newMins = totalMinutes % 60;
     const newTime24 = `${String(newHours).padStart(2, '0')}:${String(newMins).padStart(2, '0')}`;
     
     // Convert back to 12-hour format
-    const hour12 = newHours > 12 ? newHours - 12 : newHours === 0 ? 12 : newHours;
-    const amPm = newHours >= 12 ? 'PM' : 'AM';
-    return `${hour12}:${String(newMins).padStart(2, '0')} ${amPm}`;
+    return convertTo12Hour(newTime24);
+  };
+
+  // Add 30 minutes to a time string (12-hour format)
+  const add30Minutes = (time12: string): string => {
+    return addMinutes(time12, 30);
   };
 
   const [endTimeManuallySet, setEndTimeManuallySet] = useState(false);
 
   const handleStartTimeChange = (value: string) => {
+    const previousStartTime = startTime;
     setStartTime(value);
-    // Auto-calculate end time (+30 minutes) if end time is not set or was auto-calculated
+    
     if (value) {
-      const newEndTime = add30Minutes(value);
-      if (!endTime || endTime === add30Minutes(startTime)) {
+      // If there was a previous start time and end time, preserve the duration
+      if (previousStartTime && endTime) {
+        const duration = calculateTimeDifference(previousStartTime, endTime);
+        if (duration > 0) {
+          // Preserve the duration by adding it to the new start time
+          const newEndTime = addMinutes(value, duration);
+          setEndTime(newEndTime);
+          setEndTimeManuallySet(true); // Preserve manual setting status
+        } else {
+          // If duration was invalid, just add 30 minutes
+          const newEndTime = add30Minutes(value);
+          setEndTime(newEndTime);
+          setEndTimeManuallySet(false);
+        }
+      } else {
+        // No previous end time or start time, just add 30 minutes
+        const newEndTime = add30Minutes(value);
         setEndTime(newEndTime);
-        setEndTimeManuallySet(false); // Mark as auto-calculated
+        setEndTimeManuallySet(false);
       }
     } else {
       setEndTime('');
@@ -500,6 +614,31 @@ function InteractiveMapPageContent() {
     const dayOfWeek = date.getDay();
     return dayOfWeek === 0 || dayOfWeek === 6;
   };
+
+  // Filter end time options to only show times after start time
+  const filteredEndTimeOptions = useMemo(() => {
+    if (!startTime) return TIME_OPTIONS;
+    
+    const startTime24 = convertTo24Hour(startTime);
+    return TIME_OPTIONS.filter(time => {
+      const time24 = convertTo24Hour(time);
+      return time24 > startTime24;
+    });
+  }, [startTime]);
+
+  // Validate that end time is after start time
+  useEffect(() => {
+    if (startTime && endTime) {
+      const startTime24 = convertTo24Hour(startTime);
+      const endTime24 = convertTo24Hour(endTime);
+      if (endTime24 <= startTime24) {
+        setError('Start time must be before end time');
+      } else {
+        // Clear the error when times are valid
+        setError(null);
+      }
+    }
+  }, [startTime, endTime]);
 
   // Auto-hide menu when endTime is manually selected (not auto-calculated)
   // But allow manual override after that
@@ -538,8 +677,8 @@ function InteractiveMapPageContent() {
         }
         @media (min-width: 768px) {
           .map-page-container {
-            top: 73px; /* Account for desktop top nav */
-            bottom: 53px; /* Account for desktop footer */
+            top: 90px; /* Account for desktop top nav */
+            bottom: 36px; /* Account for desktop footer */
           }
         }
       `}} />
@@ -757,8 +896,18 @@ function InteractiveMapPageContent() {
                     id="endTime"
                     value={endTime}
                     onChange={(e) => {
-                      setEndTime(e.target.value);
-                      setEndTimeManuallySet(!!e.target.value); // Mark as manually set if a value is selected
+                      const selectedEndTime = e.target.value;
+                      // Validate: end time must be after start time
+                      if (selectedEndTime && startTime) {
+                        const startTime24 = convertTo24Hour(startTime);
+                        const endTime24 = convertTo24Hour(selectedEndTime);
+                        if (endTime24 <= startTime24) {
+                          // Invalid selection, don't update
+                          return;
+                        }
+                      }
+                      setEndTime(selectedEndTime);
+                      setEndTimeManuallySet(!!selectedEndTime); // Mark as manually set if a value is selected
                     }}
                     disabled={!date}
                     className="w-full px-4 py-2 rounded-lg border transition disabled:opacity-50 disabled:cursor-not-allowed"
@@ -769,7 +918,7 @@ function InteractiveMapPageContent() {
                     }}
                   >
                     <option value="">Select end time</option>
-                    {TIME_OPTIONS.map((time) => (
+                    {filteredEndTimeOptions.map((time) => (
                       <option key={time} value={time}>
                         {time}
                       </option>
