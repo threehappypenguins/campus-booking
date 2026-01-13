@@ -13,8 +13,8 @@ export default function AppLayout({
   const router = useRouter();
 
   const navItems = [
-    { href: '/schedule', label: 'Home', icon: House },
-    { href: '/map', label: 'Map', icon: MapTrifold },
+    { href: '/dashboard', label: 'Home', icon: House },
+    { href: '/available', label: 'Map', icon: MapTrifold },
     { href: '/bookings', label: 'Bookings', icon: CalendarCheck },
     { href: '/settings', label: 'Settings', icon: Gear },
   ];

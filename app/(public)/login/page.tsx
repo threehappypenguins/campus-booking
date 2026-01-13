@@ -11,8 +11,8 @@ export default function LoginPage() {
 
     const handleLogin = (e: React.FormEvent) => {
         e.preventDefault();
-        // Mock login - just redirect to schedule page
-        router.push('/schedule');
+        // Mock login - just redirect to dashboard
+        router.push('/dashboard');
     };
 
     return (
