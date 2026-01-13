@@ -1,17 +1,101 @@
 'use client';
 
-import { useEffect, useState, useRef, useMemo } from 'react';
+import { useEffect, useState, useRef, useMemo, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { House, Clock, Calendar, CaretDown, CaretUp, X } from 'phosphor-react';
+import { CLASSROOMS } from '@/lib/types';
+import { isTimeSlotAvailable, getScheduledClassesForDate, timeOverlaps } from '@/lib/availability';
 
-type ClassroomStatus = 'available' | 'booked' | 'in-progress';
+type ClassroomStatus = 'available' | 'in-progress';
 
-export default function InteractiveMapPage() {
+const WINGS = ['A-Wing', 'B-Wing', 'C-Wing', 'D-Wing'] as const;
+const AVAILABLE_WINGS = ['D-Wing'] as const;
+const FLOORS = ['Level 1', 'Level 2', 'Level 3'] as const;
+
+// Generate time options from 8:00 AM to 4:00 PM in 30-minute increments
+const generateTimeOptions = (): string[] => {
+  const options: string[] = [];
+  for (let hour = 8; hour <= 16; hour++) {
+    for (let minute = 0; minute < 60; minute += 30) {
+      if (hour === 16 && minute > 0) break;
+      
+      const hour12 = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
+      const amPm = hour >= 12 ? 'PM' : 'AM';
+      const timeStr = `${hour12}:${String(minute).padStart(2, '0')} ${amPm}`;
+      options.push(timeStr);
+    }
+  }
+  return options;
+};
+
+const TIME_OPTIONS = generateTimeOptions();
+
+// Convert 12-hour format string (e.g., "8:00 AM") to 24-hour format (HH:mm)
+const convertTo24Hour = (time12: string): string => {
+  if (!time12) return '';
+  
+  const [timePart, amPm] = time12.split(' ');
+  const [hour12, minute] = timePart.split(':').map(Number);
+  
+  let hour24 = hour12;
+  if (amPm === 'PM' && hour12 !== 12) {
+    hour24 = hour12 + 12;
+  } else if (amPm === 'AM' && hour12 === 12) {
+    hour24 = 0;
+  }
+  
+  return `${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+};
+
+// Get classrooms for a specific floor
+// The first digit after 'D' indicates the floor (D1xx = Floor 1, D2xx = Floor 2, D3xx = Floor 3)
+const getClassroomsForFloor = (floor: number): string[] => {
+  return CLASSROOMS
+    .filter(classroom => {
+      const roomId = classroom.id;
+      if (!roomId.startsWith('D')) return false;
+      const floorDigit = parseInt(roomId.charAt(1));
+      return floorDigit === floor;
+    })
+    .map(classroom => classroom.id);
+};
+
+function InteractiveMapPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  
+  // Convert 24-hour format (HH:mm) to 12-hour format for display
+  const convertTo12Hour = (time24: string): string => {
+    if (!time24) return '';
+    const [hours, mins] = time24.split(':').map(Number);
+    const hour12 = hours > 12 ? hours - 12 : hours === 0 ? 12 : hours;
+    const amPm = hours >= 12 ? 'PM' : 'AM';
+    return `${hour12}:${String(mins).padStart(2, '0')} ${amPm}`;
+  };
+
+  // Initialize state from URL parameters
+  const [wing, setWing] = useState<string>(searchParams.get('wing') || '');
+  const [floor, setFloor] = useState<string>(searchParams.get('floor') || '');
+  const [date, setDate] = useState<string>(searchParams.get('date') || '');
+  const [startTime, setStartTime] = useState<string>(() => {
+    const urlStartTime = searchParams.get('startTime');
+    return urlStartTime ? convertTo12Hour(urlStartTime) : '';
+  });
+  const [endTime, setEndTime] = useState<string>(() => {
+    const urlEndTime = searchParams.get('endTime');
+    return urlEndTime ? convertTo12Hour(urlEndTime) : '';
+  });
+  
   const [svgContent, setSvgContent] = useState<string>('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stylesApplied, setStylesApplied] = useState(false);
+  const [classroomStatuses, setClassroomStatuses] = useState<Record<string, ClassroomStatus>>({});
+  // On mobile: show menu by default when map isn't displayed, hide when map is displayed
+  const [showMenu, setShowMenu] = useState<boolean | null>(null); // null = auto based on floor, true/false = manual override
   
   // Pan and zoom state
-  const [scale, setScale] = useState(1); // Start at 100%
+  const [scale, setScale] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
@@ -19,10 +103,140 @@ export default function InteractiveMapPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgContainerRef = useRef<HTMLDivElement>(null);
 
-  // Classroom statuses (for demo)
-  const [classroomStatuses] = useState<Record<string, ClassroomStatus>>({
-    'd127': 'available',
-  });
+  // Get today's date in YYYY-MM-DD format for min date
+  const today = new Date().toISOString().split('T')[0];
+
+  // Update URL when state changes
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (wing) {
+      params.set('wing', wing);
+    }
+    if (floor) {
+      params.set('floor', floor);
+    }
+    if (date) {
+      params.set('date', date);
+    }
+    if (startTime) {
+      // Convert 12-hour format to 24-hour for URL
+      const startTime24 = convertTo24Hour(startTime);
+      params.set('startTime', startTime24);
+    }
+    if (endTime) {
+      // Convert 12-hour format to 24-hour for URL
+      const endTime24 = convertTo24Hour(endTime);
+      params.set('endTime', endTime24);
+    }
+    
+    const newUrl = params.toString() 
+      ? `${window.location.pathname}?${params.toString()}`
+      : window.location.pathname;
+    
+    // Only update if URL is different to avoid unnecessary updates
+    const currentUrl = window.location.pathname + window.location.search;
+    if (newUrl !== currentUrl) {
+      // Use replace to avoid adding to browser history for every change
+      router.replace(newUrl, { scroll: false });
+    }
+  }, [wing, floor, date, startTime, endTime, router]);
+
+
+  // Get floor number from floor string
+  const getFloorNumber = (floorStr: string): number | null => {
+    if (floorStr === 'Level 1') return 1;
+    if (floorStr === 'Level 2') return 2;
+    if (floorStr === 'Level 3') return 3;
+    return null;
+  };
+
+  // Fetch SVG when floor is selected
+  useEffect(() => {
+    if (!floor) {
+      setSvgContent('');
+      setLoading(false);
+      return;
+    }
+
+    const floorNum = getFloorNumber(floor);
+    if (!floorNum) return;
+
+    setLoading(true);
+    setError(null);
+    
+    const svgPath = `/d-wing-${floorNum}.svg`;
+    console.log('🔍 Fetching SVG:', svgPath);
+    
+    fetch(svgPath)
+      .then(response => {
+        console.log('📡 SVG fetch response:', response.ok);
+        if (!response.ok) throw new Error(`Failed to load SVG: ${svgPath}`);
+        return response.text();
+      })
+      .then(svgText => {
+        console.log('✅ SVG loaded, length:', svgText.length);
+        setSvgContent(svgText);
+        setLoading(false);
+        setStylesApplied(false);
+        // Reset classroom statuses when SVG changes
+        setClassroomStatuses({});
+      })
+      .catch(err => {
+        console.error('❌ SVG fetch error:', err);
+        setError(err.message);
+        setLoading(false);
+      });
+  }, [floor]);
+
+  // Check classroom availability when time is selected
+  useEffect(() => {
+    if (!floor || !date || !startTime) {
+      setClassroomStatuses({});
+      return;
+    }
+
+    const floorNum = getFloorNumber(floor);
+    if (!floorNum) return;
+
+    const classrooms = getClassroomsForFloor(floorNum);
+    const startTime24 = convertTo24Hour(startTime);
+    const endTime24 = endTime ? convertTo24Hour(endTime) : null;
+    
+    // If no end time, use 30-minute block
+    const effectiveEndTime = endTime24 || (() => {
+      const [hours, mins] = startTime24.split(':').map(Number);
+      const totalMinutes = hours * 60 + mins + 30;
+      const newHours = Math.floor(totalMinutes / 60);
+      const newMins = totalMinutes % 60;
+      return `${String(newHours).padStart(2, '0')}:${String(newMins).padStart(2, '0')}`;
+    })();
+
+    const checkAvailability = async () => {
+      const statuses: Record<string, ClassroomStatus> = {};
+      
+      for (const roomId of classrooms) {
+        // Check if there's a class in progress
+        const scheduledClasses = getScheduledClassesForDate(roomId, date);
+        const hasClassInProgress = scheduledClasses.some(cls => 
+          timeOverlaps(startTime24, effectiveEndTime, cls.start, cls.end)
+        );
+
+        if (hasClassInProgress) {
+          statuses[roomId.toLowerCase()] = 'in-progress';
+        } else {
+          // Check if the time slot is available
+          const isAvailable = await isTimeSlotAvailable(roomId, date, startTime24, effectiveEndTime);
+          if (isAvailable) {
+            statuses[roomId.toLowerCase()] = 'available';
+          }
+        }
+      }
+      
+      setClassroomStatuses(statuses);
+    };
+
+    checkAvailability();
+  }, [floor, date, startTime, endTime]);
 
   // Add wheel event listener with passive: false to allow preventDefault
   useEffect(() => {
@@ -50,17 +264,11 @@ export default function InteractiveMapPage() {
           stroke: 'rgba(34, 197, 94, 0.8)',
           hover: 'rgba(34, 197, 94, 0.6)'
         };
-      case 'booked':
+      case 'in-progress':
         return {
           fill: 'rgba(239, 68, 68, 0.4)',
           stroke: 'rgba(239, 68, 68, 0.8)',
           hover: 'rgba(239, 68, 68, 0.6)'
-        };
-      case 'in-progress':
-        return {
-          fill: 'rgba(234, 179, 8, 0.4)',
-          stroke: 'rgba(234, 179, 8, 0.8)',
-          hover: 'rgba(234, 179, 8, 0.6)'
         };
     }
   };
@@ -69,28 +277,6 @@ export default function InteractiveMapPage() {
   const svgHtml = useMemo(() => {
     return svgContent ? { __html: svgContent } : { __html: '' };
   }, [svgContent]);
-
-  // Fetch SVG
-  useEffect(() => {
-    console.log('🔍 Fetching SVG...');
-    fetch('/d-wing-1.svg')
-      .then(response => {
-        console.log('📡 SVG fetch response:', response.ok);
-        if (!response.ok) throw new Error('Failed to load SVG');
-        return response.text();
-      })
-      .then(svgText => {
-        console.log('✅ SVG loaded, length:', svgText.length);
-        console.log('First 200 chars:', svgText.substring(0, 200));
-        setSvgContent(svgText);
-        setLoading(false);
-      })
-      .catch(err => {
-        console.error('❌ SVG fetch error:', err);
-        setError(err.message);
-        setLoading(false);
-      });
-  }, []);
 
   // Apply classroom styles with retry logic
   useEffect(() => {
@@ -101,11 +287,6 @@ export default function InteractiveMapPage() {
       if (!classroom) return false;
 
       const color = getClassroomColor(status);
-      
-      // Check if styles are already correct to avoid unnecessary updates
-      if (classroom.style.fill === color.fill) {
-        return true;
-      }
       
       // Apply styles
       classroom.style.fill = color.fill;
@@ -129,8 +310,27 @@ export default function InteractiveMapPage() {
         
         classroom.addEventListener('click', (e) => {
           e.stopPropagation();
-          console.log(`Classroom ${id} clicked`);
-          alert(`Classroom ${id.toUpperCase()} - Status: ${status}`);
+          const roomId = id.toUpperCase();
+          
+          // Build query parameters for /book page
+          const params = new URLSearchParams();
+          params.set('room', roomId);
+          
+          if (date) {
+            params.set('date', date);
+          }
+          
+          if (startTime) {
+            const startTime24 = convertTo24Hour(startTime);
+            params.set('startTime', startTime24);
+          }
+          
+          if (endTime) {
+            const endTime24 = convertTo24Hour(endTime);
+            params.set('endTime', endTime24);
+          }
+          
+          router.push(`/book?${params.toString()}`);
         });
       }
       
@@ -142,6 +342,7 @@ export default function InteractiveMapPage() {
 
     const applyStyles = () => {
       let allApplied = true;
+      let anyApplied = false;
 
       Object.entries(classroomStatuses).forEach(([id, status]) => {
         const applied = applyStylesToClassroom(id, status);
@@ -149,14 +350,15 @@ export default function InteractiveMapPage() {
           allApplied = false;
           console.log(`✗ Could not find element with id: ${id}`);
         } else {
+          anyApplied = true;
           console.log(`✓ Applied styles to ${id}`);
         }
       });
 
-      if (allApplied) {
+      if (anyApplied && Object.keys(classroomStatuses).length > 0) {
         setStylesApplied(true);
-        console.log('✓ All classroom styles applied successfully');
-      } else if (retries < maxRetries) {
+        console.log('✓ Classroom styles applied successfully');
+      } else if (retries < maxRetries && Object.keys(classroomStatuses).length > 0) {
         retries++;
         console.log(`Retrying... (${retries}/${maxRetries})`);
         setTimeout(applyStyles, 100);
@@ -215,7 +417,7 @@ export default function InteractiveMapPage() {
   const touchStartRef = useRef({ x: 0, y: 0, distance: 0 });
   
   const handleTouchStart = (e: React.TouchEvent) => {
-    e.preventDefault(); // Prevent browser zoom
+    e.preventDefault();
     if (e.touches.length === 1) {
       setIsDragging(true);
       setDragStart({
@@ -236,7 +438,7 @@ export default function InteractiveMapPage() {
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    e.preventDefault(); // Prevent browser zoom
+    e.preventDefault();
     if (e.touches.length === 1 && isDragging) {
       setPosition({
         x: e.touches[0].clientX - dragStart.x,
@@ -257,31 +459,59 @@ export default function InteractiveMapPage() {
     setIsDragging(false);
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full w-full bg-slate-50 overflow-hidden">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-slate-900 mx-auto mb-4"></div>
-          <p className="text-slate-600 font-medium">Loading floor plan...</p>
-        </div>
-      </div>
-    );
-  }
+  // Add 30 minutes to a time string (12-hour format)
+  const add30Minutes = (time12: string): string => {
+    if (!time12) return '';
+    
+    const time24 = convertTo24Hour(time12);
+    const [hours, mins] = time24.split(':').map(Number);
+    const totalMinutes = hours * 60 + mins + 30;
+    const newHours = Math.floor(totalMinutes / 60);
+    const newMins = totalMinutes % 60;
+    const newTime24 = `${String(newHours).padStart(2, '0')}:${String(newMins).padStart(2, '0')}`;
+    
+    // Convert back to 12-hour format
+    const hour12 = newHours > 12 ? newHours - 12 : newHours === 0 ? 12 : newHours;
+    const amPm = newHours >= 12 ? 'PM' : 'AM';
+    return `${hour12}:${String(newMins).padStart(2, '0')} ${amPm}`;
+  };
 
-  if (error) {
-    return (
-      <div className="flex items-center justify-center h-full w-full bg-slate-50 overflow-hidden p-4">
-        <div className="bg-red-50 border-2 border-red-200 rounded-xl p-8 max-w-md">
-          <div className="text-red-600 text-4xl mb-4">⚠️</div>
-          <h2 className="text-red-900 font-bold text-xl mb-2">Error Loading Map</h2>
-          <p className="text-red-800 mb-4">{error}</p>
-          <p className="text-red-600 text-sm">
-            Make sure <code className="bg-red-100 px-2 py-1 rounded">d-wing-1.svg</code> is in the public directory.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  const [endTimeManuallySet, setEndTimeManuallySet] = useState(false);
+
+  const handleStartTimeChange = (value: string) => {
+    setStartTime(value);
+    // Auto-calculate end time (+30 minutes) if end time is not set or was auto-calculated
+    if (value) {
+      const newEndTime = add30Minutes(value);
+      if (!endTime || endTime === add30Minutes(startTime)) {
+        setEndTime(newEndTime);
+        setEndTimeManuallySet(false); // Mark as auto-calculated
+      }
+    } else {
+      setEndTime('');
+      setEndTimeManuallySet(false);
+    }
+  };
+
+  // Check if a date is a weekend
+  const isWeekend = (dateStr: string): boolean => {
+    const [year, month, day] = dateStr.split('-').map(Number);
+    const date = new Date(year, month - 1, day);
+    const dayOfWeek = date.getDay();
+    return dayOfWeek === 0 || dayOfWeek === 6;
+  };
+
+  // Auto-hide menu when endTime is manually selected (not auto-calculated)
+  // But allow manual override after that
+  useEffect(() => {
+    if (endTime && endTimeManuallySet && showMenu === null) {
+      setShowMenu(false);
+    }
+  }, [endTime, endTimeManuallySet]);
+
+  // Determine if menu should be shown on mobile
+  // Manual toggle takes precedence, otherwise auto-hide if endTime is manually set, otherwise show
+  const shouldShowMenu = showMenu !== null ? showMenu : (endTime && endTimeManuallySet ? false : true);
 
   return (
     <>
@@ -300,155 +530,418 @@ export default function InteractiveMapPage() {
         }
         .map-page-container {
           position: absolute;
-          top: 0;
+          top: 85px; /* Account for mobile top nav (logo) */
           left: 0;
           right: 0;
           bottom: 80px; /* Account for mobile bottom nav */
-          touch-action: none; /* Prevent browser zoom */
+          touch-action: none;
         }
         @media (min-width: 768px) {
           .map-page-container {
-            bottom: 53px; /* Account for desktop footer height + border */
+            top: 73px; /* Account for desktop top nav */
+            bottom: 53px; /* Account for desktop footer */
           }
         }
       `}} />
-      <div className="map-page-container flex flex-col w-full overflow-hidden">
-      {/* Header with Legend */}
-      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 shadow-sm flex-shrink-0">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Classroom Map</h1>
-            <p className="text-xs sm:text-sm text-slate-600">D Wing Floor Plan</p>
+      <div className="map-page-container flex flex-col w-full overflow-hidden" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
+        {/* Mobile Menu Toggle Button - Only visible on mobile, centered */}
+        {floor && (
+          <div className="md:hidden fixed top-20 left-1/2 transform -translate-x-1/2 z-50">
+            <button
+              onClick={() => setShowMenu(!shouldShowMenu)}
+              className="bg-white rounded-lg shadow-lg px-4 py-2 border border-slate-200 flex items-center gap-2"
+              style={{ color: 'var(--color-primary)' }}
+              aria-label={shouldShowMenu ? 'Show map' : 'Show menu'}
+            >
+              {shouldShowMenu ? (
+                <>
+                  <CaretDown size={20} weight="bold" />
+                  <span className="text-sm font-medium">Show map</span>
+                </>
+              ) : (
+                <>
+                  <CaretUp size={20} weight="bold" />
+                  <span className="text-sm font-medium">Show menu</span>
+                </>
+              )}
+            </button>
           </div>
-          
-          {/* Legend */}
-          <div className="flex items-center gap-3 sm:gap-4 text-xs sm:text-sm">
-            <div className="flex items-center gap-1.5">
-              <div className="w-4 h-4 sm:w-5 sm:h-5 rounded border-2" style={{ 
-                backgroundColor: 'rgba(34, 197, 94, 0.4)', 
-                borderColor: 'rgba(34, 197, 94, 0.8)' 
-              }}></div>
-              <span className="font-medium text-slate-700">Available</span>
+        )}
+
+        {/* Selection Controls */}
+        <div className={`
+          bg-white border-b border-slate-200 px-4 sm:px-6 py-4 shadow-sm flex-shrink-0
+          md:relative
+          fixed top-[85px] left-0 right-0 z-40 md:top-0
+          ${shouldShowMenu ? 'block' : 'hidden md:block'}
+          max-h-[calc(100vh-165px)] md:max-h-none overflow-y-auto
+        `}>
+          <div className="max-w-6xl mx-auto">
+            {/* Mobile Title */}
+            <div className="md:hidden mb-4">
+              <h1 className="text-xl font-bold" style={{ color: 'var(--color-primary)' }}>
+                Classroom Map
+              </h1>
             </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-4 h-4 sm:w-5 sm:h-5 rounded border-2" style={{ 
-                backgroundColor: 'rgba(239, 68, 68, 0.4)', 
-                borderColor: 'rgba(239, 68, 68, 0.8)' 
-              }}></div>
-              <span className="font-medium text-slate-700">Booked</span>
+            
+            {/* Desktop Title */}
+            <h1 className="hidden md:block text-xl sm:text-2xl font-bold mb-4" style={{ color: 'var(--color-primary)' }}>
+              Classroom Map
+            </h1>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+              {/* Wing Selection */}
+              <div>
+                <label
+                  htmlFor="wing"
+                  className="block text-sm font-semibold mb-2"
+                  style={{ color: 'var(--color-text)' }}
+                >
+                  <House size={16} className="inline mr-1" />
+                  Wing
+                </label>
+                <select
+                  id="wing"
+                  value={wing}
+                  onChange={(e) => {
+                    setWing(e.target.value);
+                    if (e.target.value !== 'D-Wing') {
+                      setFloor('');
+                      setDate('');
+                      setStartTime('');
+                      setEndTime('');
+                    }
+                  }}
+                  className="w-full px-4 py-2 rounded-lg border transition"
+                  style={{
+                    backgroundColor: 'var(--color-bg)',
+                    borderColor: 'var(--color-border)',
+                    color: 'var(--color-text)',
+                  }}
+                >
+                  <option value="">Select a wing</option>
+                  {WINGS.map((w) => (
+                    <option
+                      key={w}
+                      value={w}
+                      disabled={!AVAILABLE_WINGS.includes(w as typeof AVAILABLE_WINGS[number])}
+                      style={{
+                        color: !AVAILABLE_WINGS.includes(w as typeof AVAILABLE_WINGS[number]) 
+                          ? '#999' 
+                          : 'var(--color-text)'
+                      }}
+                    >
+                      {w}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Floor Selection - Only show if D-Wing is selected */}
+              {wing === 'D-Wing' && (
+                <div>
+                  <label
+                    htmlFor="floor"
+                    className="block text-sm font-semibold mb-2"
+                    style={{ color: 'var(--color-text)' }}
+                  >
+                    Floor
+                  </label>
+                  <select
+                    id="floor"
+                    value={floor}
+                    onChange={(e) => {
+                      setFloor(e.target.value);
+                      setDate('');
+                      setStartTime('');
+                      setEndTime('');
+                    }}
+                    className="w-full px-4 py-2 rounded-lg border transition"
+                    style={{
+                      backgroundColor: 'var(--color-bg)',
+                      borderColor: 'var(--color-border)',
+                      color: 'var(--color-text)',
+                    }}
+                  >
+                    <option value="">Select a floor</option>
+                    {FLOORS.map((f) => (
+                      <option key={f} value={f}>
+                        {f}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Date Input - Only show if floor is selected */}
+              {floor && (
+                <div>
+                  <label
+                    htmlFor="date"
+                    className="block text-sm font-semibold mb-2"
+                    style={{ color: 'var(--color-text)' }}
+                  >
+                    <Calendar size={16} className="inline mr-1" />
+                    Date (Optional)
+                  </label>
+                  <input
+                    type="date"
+                    id="date"
+                    value={date}
+                    min={today}
+                    onChange={(e) => {
+                      const selectedDate = e.target.value;
+                      if (selectedDate && isWeekend(selectedDate)) {
+                        setDate('');
+                        setError('The building is closed on weekends. Please select a weekday.');
+                      } else {
+                        setDate(selectedDate);
+                        setError(null);
+                      }
+                    }}
+                    className="w-full px-4 py-2 rounded-lg border transition"
+                    style={{
+                      backgroundColor: 'var(--color-bg)',
+                      borderColor: 'var(--color-border)',
+                      color: 'var(--color-text)',
+                    }}
+                  />
+                </div>
+              )}
+
+              {/* Start Time Dropdown - Only show if floor is selected */}
+              {floor && (
+                <div>
+                  <label
+                    htmlFor="startTime"
+                    className="block text-sm font-semibold mb-2"
+                    style={{ color: 'var(--color-text)' }}
+                  >
+                    <Clock size={16} className="inline mr-1" />
+                    Start Time (Optional)
+                  </label>
+                  <select
+                    id="startTime"
+                    value={startTime}
+                    onChange={(e) => handleStartTimeChange(e.target.value)}
+                    disabled={!date}
+                    className="w-full px-4 py-2 rounded-lg border transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    style={{
+                      backgroundColor: 'var(--color-bg)',
+                      borderColor: 'var(--color-border)',
+                      color: 'var(--color-text)',
+                    }}
+                  >
+                    <option value="">Select start time</option>
+                    {TIME_OPTIONS.map((time) => (
+                      <option key={time} value={time}>
+                        {time}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* End Time Dropdown - Only show if floor is selected */}
+              {floor && (
+                <div>
+                  <label
+                    htmlFor="endTime"
+                    className="block text-sm font-semibold mb-2"
+                    style={{ color: 'var(--color-text)' }}
+                  >
+                    <Clock size={16} className="inline mr-1" />
+                    End Time (Optional)
+                  </label>
+                  <select
+                    id="endTime"
+                    value={endTime}
+                    onChange={(e) => {
+                      setEndTime(e.target.value);
+                      setEndTimeManuallySet(!!e.target.value); // Mark as manually set if a value is selected
+                    }}
+                    disabled={!date}
+                    className="w-full px-4 py-2 rounded-lg border transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    style={{
+                      backgroundColor: 'var(--color-bg)',
+                      borderColor: 'var(--color-border)',
+                      color: 'var(--color-text)',
+                    }}
+                  >
+                    <option value="">Select end time</option>
+                    {TIME_OPTIONS.map((time) => (
+                      <option key={time} value={time}>
+                        {time}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-4 h-4 sm:w-5 sm:h-5 rounded border-2" style={{ 
-                backgroundColor: 'rgba(234, 179, 8, 0.4)', 
-                borderColor: 'rgba(234, 179, 8, 0.8)' 
-              }}></div>
-              <span className="font-medium text-slate-700">In Progress</span>
-            </div>
+
+            {/* Error Message */}
+            {error && (
+              <div
+                className="mt-4 p-3 rounded-lg text-sm"
+                style={{
+                  backgroundColor: '#fee',
+                  border: '1px solid #fcc',
+                  color: '#c33',
+                }}
+              >
+                {error}
+              </div>
+            )}
+
+            {/* Legend - Only show if map is displayed */}
+            {svgContent && (
+              <div className="flex items-center gap-3 sm:gap-4 text-xs sm:text-sm mt-4">
+                <div className="flex items-center gap-1.5">
+                  <div className="w-4 h-4 sm:w-5 sm:h-5 rounded border-2" style={{ 
+                    backgroundColor: 'rgba(34, 197, 94, 0.4)', 
+                    borderColor: 'rgba(34, 197, 94, 0.8)' 
+                  }}></div>
+                  <span className="font-medium" style={{ color: 'var(--color-text)' }}>Free</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="w-4 h-4 sm:w-5 sm:h-5 rounded border-2" style={{ 
+                    backgroundColor: 'rgba(239, 68, 68, 0.4)', 
+                    borderColor: 'rgba(239, 68, 68, 0.8)' 
+                  }}></div>
+                  <span className="font-medium" style={{ color: 'var(--color-text)' }}>In Progress</span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Debug Status */}
-        {stylesApplied && (
-          <div className="mt-2 text-xs text-green-600 font-medium">
-            ✓ Classroom D127 highlighted
-          </div>
-        )}
-        {svgContent && !stylesApplied && (
-          <div className="mt-2 text-xs text-blue-600 font-medium">
-            ⏳ Loading classroom styles...
-          </div>
-        )}
-        {!svgContent && !loading && (
-          <div className="mt-2 text-xs text-orange-600 font-medium">
-            ⚠ SVG not loaded yet
-          </div>
-        )}
-      </div>
-
-      {/* Map Container - Takes remaining space */}
-      <div className="flex-1 relative overflow-hidden bg-slate-50">
-        {!svgContent && !loading && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <p className="text-slate-600">No map content available</p>
-          </div>
-        )}
-        
-        {svgContent && (
+        {/* Mobile Menu Overlay - Dark backdrop when menu is open */}
+        {shouldShowMenu && floor && (
           <div
-            ref={containerRef}
-            className="w-full h-full"
-            style={{ 
-              cursor: isDragging ? 'grabbing' : 'grab',
-              touchAction: 'none' // Prevent browser zoom/scroll
-            }}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseUp}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
-          >
-            {/* SVG Container with transform */}
-            <div
-              ref={svgContainerRef}
-              className="w-full h-full flex items-center justify-center"
-              style={{
-                transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
-                transition: isDragging ? 'none' : 'transform 0.1s ease-out',
-              }}
-            >
-              <div 
-                id="svg-wrapper"
-                dangerouslySetInnerHTML={svgHtml}
-                className="svg-container"
-                style={{
-                  maxWidth: '100%',
-                  maxHeight: '100%',
-                  width: '100%',
-                  height: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-              />
+            className="md:hidden fixed top-[85px] left-0 right-0 bottom-0 bg-black/50 z-30"
+            onClick={() => setShowMenu(false)}
+            aria-hidden="true"
+          />
+        )}
+
+        {/* Map Container - Takes remaining space */}
+        {!floor ? (
+          <div className="flex-1 flex items-center justify-center md:mt-0 mt-0" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
+            <div className="text-center p-8">
+              <p className="text-lg" style={{ color: 'var(--color-text-muted)' }}>
+                Please select a wing and floor to view the map
+              </p>
             </div>
           </div>
-        )}
-
-        {/* Zoom Controls - Fixed position, outside transform */}
-        {svgContent && (
-          <>
-            <div className="absolute bottom-4 sm:bottom-6 right-4 sm:right-6 flex flex-col gap-1 bg-white rounded-lg shadow-lg border border-slate-200 overflow-hidden z-10 pointer-events-auto">
-              <button
-                onClick={handleZoomIn}
-                className="px-3 sm:px-4 py-2 sm:py-3 hover:bg-slate-100 active:bg-slate-200 transition-colors border-b border-slate-200"
-                title="Zoom in"
-              >
-                <svg className="w-4 h-4 sm:w-5 sm:h-5 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
-                </svg>
-              </button>
-              
-              <button
-                onClick={handleZoomOut}
-                className="px-3 sm:px-4 py-2 sm:py-3 hover:bg-slate-100 active:bg-slate-200 transition-colors"
-                title="Zoom out"
-              >
-                <svg className="w-4 h-4 sm:w-5 sm:h-5 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M20 12H4" />
-                </svg>
-              </button>
+        ) : loading ? (
+          <div className="flex-1 flex items-center justify-center md:mt-0 mt-0" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-16 w-16 border-b-4 mx-auto mb-4" style={{ borderColor: 'var(--color-primary)' }}></div>
+              <p className="font-medium" style={{ color: 'var(--color-text)' }}>Loading floor plan...</p>
             </div>
-
-            {/* Zoom Level Indicator - Fixed position */}
-            <div className="absolute top-4 right-4 sm:right-6 bg-white px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg shadow-md border border-slate-200 z-10 pointer-events-auto">
-              <span className="text-xs sm:text-sm font-semibold text-slate-700">{Math.round(scale * 100)}%</span>
+          </div>
+        ) : error ? (
+          <div className="flex-1 flex items-center justify-center p-4 md:mt-0 mt-0" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
+            <div className="bg-red-50 border-2 border-red-200 rounded-xl p-8 max-w-md">
+              <div className="text-red-600 text-4xl mb-4">⚠️</div>
+              <h2 className="text-red-900 font-bold text-xl mb-2">Error Loading Map</h2>
+              <p className="text-red-800 mb-4">{error}</p>
             </div>
-          </>
+          </div>
+        ) : (
+          <div className="flex-1 relative overflow-hidden bg-slate-50 md:mt-0 mt-0">
+            {svgContent && (
+              <div
+                ref={containerRef}
+                className="w-full h-full"
+                style={{ 
+                  cursor: isDragging ? 'grabbing' : 'grab',
+                  touchAction: 'none'
+                }}
+                onMouseDown={handleMouseDown}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleMouseUp}
+                onMouseLeave={handleMouseUp}
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
+              >
+                {/* SVG Container with transform */}
+                <div
+                  ref={svgContainerRef}
+                  className="w-full h-full flex items-center justify-center"
+                  style={{
+                    transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
+                    transition: isDragging ? 'none' : 'transform 0.1s ease-out',
+                  }}
+                >
+                  <div 
+                    id="svg-wrapper"
+                    dangerouslySetInnerHTML={svgHtml}
+                    className="svg-container"
+                    style={{
+                      maxWidth: '100%',
+                      maxHeight: '100%',
+                      width: '100%',
+                      height: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Zoom Controls */}
+            {svgContent && (
+              <>
+                <div className="absolute bottom-4 sm:bottom-6 right-4 sm:right-6 flex flex-col gap-1 bg-white rounded-lg shadow-lg border border-slate-200 overflow-hidden z-20 pointer-events-auto">
+                  <button
+                    onClick={handleZoomIn}
+                    className="px-3 sm:px-4 py-2 sm:py-3 hover:bg-slate-100 active:bg-slate-200 transition-colors border-b border-slate-200"
+                    title="Zoom in"
+                  >
+                    <svg className="w-4 h-4 sm:w-5 sm:h-5 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
+                    </svg>
+                  </button>
+                  
+                  <button
+                    onClick={handleZoomOut}
+                    className="px-3 sm:px-4 py-2 sm:py-3 hover:bg-slate-100 active:bg-slate-200 transition-colors"
+                    title="Zoom out"
+                  >
+                    <svg className="w-4 h-4 sm:w-5 sm:h-5 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M20 12H4" />
+                    </svg>
+                  </button>
+                </div>
+
+                {/* Zoom Level Indicator */}
+                <div className="absolute top-4 right-4 sm:right-6 bg-white px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg shadow-md border border-slate-200 z-20 pointer-events-auto">
+                  <span className="text-xs sm:text-sm font-semibold text-slate-700">{Math.round(scale * 100)}%</span>
+                </div>
+              </>
+            )}
+          </div>
         )}
       </div>
-    </div>
     </>
+  );
+}
+
+export default function InteractiveMapPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex items-center justify-center h-full w-full bg-slate-50 overflow-hidden">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-slate-900 mx-auto mb-4"></div>
+          <p className="text-slate-600 font-medium">Loading map...</p>
+        </div>
+      </div>
+    }>
+      <InteractiveMapPageContent />
+    </Suspense>
   );
 }
