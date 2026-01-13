@@ -68,7 +68,7 @@ export default function DashboardPage(){
             equipment: equipment.join(','),    // array -> comma-separated
         });
 
-        router.push(`/available?${params.toString()}`);
+        router.push(`/search?${params.toString()}`);
     };
 
     const [activeBookings, setActiveBookings] = useState<Booking[]>([]);
