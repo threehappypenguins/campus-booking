@@ -277,7 +277,7 @@ function SchedulePageContent() {
                     value={w}
                     disabled={!AVAILABLE_WINGS.includes(w as typeof AVAILABLE_WINGS[number])}
                   >
-                    {w} {!AVAILABLE_WINGS.includes(w as typeof AVAILABLE_WINGS[number]) && '(Not Available)'}
+                    {w} {!AVAILABLE_WINGS.includes(w as typeof AVAILABLE_WINGS[number])}
                   </option>
                 ))}
               </select>
