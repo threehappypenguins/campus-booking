@@ -14,7 +14,7 @@ export default function AppLayout({
 
   const navItems = [
     { href: '/dashboard', label: 'Home', icon: House },
-    { href: '/available', label: 'Map', icon: MapTrifold },
+    { href: '/map', label: 'Map', icon: MapTrifold },
     { href: '/bookings', label: 'Bookings', icon: CalendarCheck },
     { href: '/settings', label: 'Settings', icon: Gear },
   ];
