@@ -38,6 +38,50 @@ const getUrlParams = () => {
     return new URLSearchParams(window.location.search);
 };
 
+// Helper function to get next business day
+const getNextBusinessDay = (date: Date): string => {
+    const nextDay = new Date(date);
+    nextDay.setDate(nextDay.getDate() + 1);
+    
+    // Skip weekends
+    while (nextDay.getDay() === 0 || nextDay.getDay() === 6) {
+        nextDay.setDate(nextDay.getDate() + 1);
+    }
+    
+    return nextDay.toISOString().split('T')[0];
+};
+
+// Helper function to check if a date is in the past
+const isPastDate = (dateStr: string): boolean => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    const [year, month, day] = dateStr.split('-').map(Number);
+    const checkDate = new Date(year, month - 1, day);
+    checkDate.setHours(0, 0, 0, 0);
+    
+    return checkDate < today;
+};
+
+// Helper function to check if time is in the past for today
+const isPastTime = (dateStr: string, timeStr: string): boolean => {
+    const today = new Date().toISOString().split('T')[0];
+    
+    if (dateStr !== today) {
+        return false; // Future dates are never in the past
+    }
+    
+    const now = new Date();
+    const [hour, minute] = timeStr.split(':').map(Number);
+    const currentHour = now.getHours();
+    const currentMinute = now.getMinutes();
+    
+    if (hour < currentHour) return true;
+    if (hour === currentHour && minute <= currentMinute) return true;
+    
+    return false;
+};
+
 export default function SearchPage() {
     const router = useRouter();
     
@@ -46,6 +90,7 @@ export default function SearchPage() {
     const [searchTime, setSearchTime] = useState<string>('09:00');
     const [duration, setDuration] = useState<string>('0.5');
     const [endTime, setEndTime] = useState<string>('09:30');
+    const [availableTimeOptions, setAvailableTimeOptions] = useState<string[]>([]);
 
     const [showMoreFilters, setShowMoreFilters] = useState<boolean>(false);
     const [roomType, setRoomType] = useState<string[]>(['Classroom', 'Lab', 'Project Room']);
@@ -77,7 +122,9 @@ export default function SearchPage() {
     useEffect(() => {
         const params = getUrlParams();
         
-        if (params.get('date')) setSearchDate(params.get('date')!);
+        const dateFromUrl = params.get('date');
+        
+        if (dateFromUrl) setSearchDate(dateFromUrl);
         if (params.get('startTime')) setSearchTime(params.get('startTime')!);
         if (params.get('duration')) setDuration(params.get('duration')!);
         if (params.get('endTime')) setEndTime(params.get('endTime')!);
@@ -90,7 +137,7 @@ export default function SearchPage() {
         if (params.get('floor')) setFloor(params.get('floor')!);
 
         // Check if we should auto-search (has required params)
-        const hasRequiredParams = params.get('date') && params.get('startTime') && params.get('endTime') && params.get('wing');
+        const hasRequiredParams = dateFromUrl && params.get('startTime') && params.get('endTime') && params.get('wing');
         if (hasRequiredParams) {
             // Trigger search after state is set
             setTimeout(() => {
@@ -98,6 +145,43 @@ export default function SearchPage() {
             }, 50);
         }
     }, []);
+
+    // Generate available time options based on selected date
+    useEffect(() => {
+        const allTimes = [
+            '08:00', '08:30', '09:00', '09:30', '10:00', '10:30',
+            '11:00', '11:30', '12:00', '12:30', '13:00', '13:30',
+            '14:00', '14:30', '15:00', '15:30', '16:00'
+        ];
+
+        const today = new Date().toISOString().split('T')[0];
+        
+        if (searchDate === today) {
+            // Only show times from current time onwards
+            const now = new Date();
+            const currentHour = now.getHours();
+            const currentMinute = now.getMinutes();
+            
+            const filteredTimes = allTimes.filter(time => {
+                const [hour, minute] = time.split(':').map(Number);
+                if (hour > currentHour) return true;
+                if (hour === currentHour && minute > currentMinute) return true;
+                return false;
+            });
+            
+            setAvailableTimeOptions(filteredTimes);
+            
+            // Set to earliest available time
+            if (filteredTimes.length > 0) {
+                setSearchTime(filteredTimes[0]);
+            }
+        } else if (searchDate) {
+            // Future date - show all times
+            setAvailableTimeOptions(allTimes);
+            // Set to earliest available time (08:00)
+            setSearchTime(allTimes[0]);
+        }
+    }, [searchDate]);
 
     // Auto-search when hasAutoSearched flag is set
     useEffect(() => {
@@ -117,21 +201,22 @@ export default function SearchPage() {
             return;
         }
 
+        // Validate that the date is not in the past
+        if (isPastDate(searchDate)) {
+            setError('Cannot search for past dates. Please select today or a future date.');
+            setResults([]);
+            setTotalResults(0);
+            setLoading(false);
+            return;
+        }
+
         // Check if selected date/time is in the past
-        const today = new Date().toISOString().split('T')[0];
-        if (searchDate === today && searchTime) {
-            const now = new Date();
-            const [selectedHour, selectedMinute] = searchTime.split(':').map(Number);
-            const currentHour = now.getHours();
-            const currentMinute = now.getMinutes();
-            
-            if (selectedHour < currentHour || (selectedHour === currentHour && selectedMinute <= currentMinute)) {
-                setError('Cannot search for times in the past. Please select a future time.');
-                setResults([]);
-                setTotalResults(0);
-                setLoading(false);
-                return;
-            }
+        if (isPastTime(searchDate, searchTime)) {
+            setError('Cannot search for times in the past. Please select a future time.');
+            setResults([]);
+            setTotalResults(0);
+            setLoading(false);
+            return;
         }
 
         setLoading(true);
@@ -267,23 +352,20 @@ export default function SearchPage() {
                                         border: '1px solid var(--color-border)'
                                     }}
                                 >
-                                    <option value="08:00">08:00 AM</option>
-                                    <option value="08:30">08:30 AM</option>
-                                    <option value="09:00">09:00 AM</option>
-                                    <option value="09:30">09:30 AM</option>
-                                    <option value="10:00">10:00 AM</option>
-                                    <option value="10:30">10:30 AM</option>
-                                    <option value="11:00">11:00 AM</option>
-                                    <option value="11:30">11:30 AM</option>
-                                    <option value="12:00">12:00 PM</option>
-                                    <option value="12:30">12:30 PM</option>
-                                    <option value="13:00">01:00 PM</option>
-                                    <option value="13:30">01:30 PM</option>
-                                    <option value="14:00">02:00 PM</option>
-                                    <option value="14:30">02:30 PM</option>
-                                    <option value="15:00">03:00 PM</option>
-                                    <option value="15:30">03:30 PM</option>
-                                    <option value="16:00">04:00 PM</option>
+                                    {availableTimeOptions.length === 0 ? (
+                                        <option value="">No times available</option>
+                                    ) : (
+                                        availableTimeOptions.map(time => {
+                                            const [hour, minute] = time.split(':');
+                                            const hour12 = parseInt(hour) > 12 ? parseInt(hour) - 12 : parseInt(hour) === 0 ? 12 : parseInt(hour);
+                                            const amPm = parseInt(hour) >= 12 ? 'PM' : 'AM';
+                                            return (
+                                                <option key={time} value={time}>
+                                                    {hour12}:{minute} {amPm}
+                                                </option>
+                                            );
+                                        })
+                                    )}
                                 </select>
                             </div>
 
@@ -470,7 +552,7 @@ export default function SearchPage() {
                         )}
                         <button
                             onClick={handleSearch}
-                            disabled={loading || !searchDate || !wing}
+                            disabled={loading || !searchDate || !wing || availableTimeOptions.length === 0}
                             className="w-full py-3 rounded-lg font-semibold transition flex items-center justify-center gap-2 mt-3 disabled:opacity-50 disabled:cursor-not-allowed"
                             style={{
                                 backgroundColor: 'var(--color-primary)',
@@ -687,7 +769,7 @@ export default function SearchPage() {
                                                         border: '1px solid var(--color-border)',
                                                     }}
                                                 >
-                                                    {/* Room Header */}
+                                                    {/* Same structure as Classroom */}
                                                     <div className="flex items-start justify-between mb-3">
                                                         <h3 className="text-xl font-bold" style={{ color: 'var(--color-primary)' }}>
                                                             {room.room_number}
@@ -703,7 +785,6 @@ export default function SearchPage() {
                                                         </span>
                                                     </div>
 
-                                                    {/* Location */}
                                                     <div className="flex items-center gap-1 text-sm mb-4" style={{ color: 'var(--color-text-muted)' }}>
                                                         <MapPin size={14} weight="fill" />
                                                         <span>
@@ -711,7 +792,6 @@ export default function SearchPage() {
                                                         </span>
                                                     </div>
 
-                                                    {/* Room Features - Badges */}
                                                     <div className="flex flex-wrap gap-2 mb-4">
                                                         {room.capacity !== null && (
                                                             <div
@@ -751,7 +831,6 @@ export default function SearchPage() {
                                                         )}
                                                     </div>
 
-                                                    {/* Room Details */}
                                                     <div className="space-y-3 mb-4">
                                                         <div>
                                                             <div className="text-xs font-semibold mb-1" style={{ color: 'var(--color-text-muted)' }}>
@@ -763,7 +842,6 @@ export default function SearchPage() {
                                                         </div>
                                                     </div>
 
-                                                    {/* Action Buttons */}
                                                     <div className="space-y-2">
                                                         <button
                                                             onClick={() => router.push(`/map?room=${room.room_number}`)}
@@ -815,7 +893,7 @@ export default function SearchPage() {
                                                         border: '1px solid var(--color-border)',
                                                     }}
                                                 >
-                                                    {/* Room Header */}
+                                                    {/* Same structure as above */}
                                                     <div className="flex items-start justify-between mb-3">
                                                         <h3 className="text-xl font-bold" style={{ color: 'var(--color-primary)' }}>
                                                             {room.room_number}
@@ -831,7 +909,6 @@ export default function SearchPage() {
                                                         </span>
                                                     </div>
 
-                                                    {/* Location */}
                                                     <div className="flex items-center gap-1 text-sm mb-4" style={{ color: 'var(--color-text-muted)' }}>
                                                         <MapPin size={14} weight="fill" />
                                                         <span>
@@ -839,7 +916,6 @@ export default function SearchPage() {
                                                         </span>
                                                     </div>
 
-                                                    {/* Room Features - Badges */}
                                                     <div className="flex flex-wrap gap-2 mb-4">
                                                         {room.capacity !== null && (
                                                             <div
@@ -879,7 +955,6 @@ export default function SearchPage() {
                                                         )}
                                                     </div>
 
-                                                    {/* Room Details */}
                                                     <div className="space-y-3 mb-4">
                                                         <div>
                                                             <div className="text-xs font-semibold mb-1" style={{ color: 'var(--color-text-muted)' }}>
@@ -891,7 +966,6 @@ export default function SearchPage() {
                                                         </div>
                                                     </div>
 
-                                                    {/* Action Buttons */}
                                                     <div className="space-y-2">
                                                         <button
                                                             onClick={() => router.push(`/map?room=${room.room_number}`)}

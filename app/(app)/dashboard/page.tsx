@@ -49,6 +49,19 @@ const getNextTimeSlot = (): string => {
     return `${String(nextHours).padStart(2, '0')}:${String(nextMinutes).padStart(2, '0')}`;
 };
 
+// Helper function to get next business day
+const getNextBusinessDay = (date: Date): string => {
+    const nextDay = new Date(date);
+    nextDay.setDate(nextDay.getDate() + 1);
+    
+    // Skip weekends
+    while (nextDay.getDay() === 0 || nextDay.getDay() === 6) {
+        nextDay.setDate(nextDay.getDate() + 1);
+    }
+    
+    return nextDay.toISOString().split('T')[0];
+};
+
 export default function DashboardPage(){
     const router = useRouter();
     const [searchDate, setSearchDate] = useState<string>(() => {
@@ -84,13 +97,22 @@ export default function DashboardPage(){
             
             setAvailableTimeOptions(filteredTimes);
             
-            // If current searchTime is not available, reset to next available slot
-            if (filteredTimes.length > 0 && !filteredTimes.includes(searchTime)) {
+            // If no times available today, move to next business day
+            if (filteredTimes.length === 0) {
+                const nextDay = getNextBusinessDay(now);
+                setSearchDate(nextDay);
+                return; // useEffect will run again with new date
+            }
+            
+            // Set to earliest available time
+            if (filteredTimes.length > 0) {
                 setSearchTime(filteredTimes[0]);
             }
         } else {
             // Future date - show all times
             setAvailableTimeOptions(allTimes);
+            // Set to earliest available time (08:00)
+            setSearchTime(allTimes[0]);
         }
     }, [searchDate]);
 
