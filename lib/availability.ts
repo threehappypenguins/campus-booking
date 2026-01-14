@@ -91,10 +91,15 @@ export async function isTimeSlotAvailable(
     return false;
   }
 
-  // Check 08:30 special case - if room has an 8:30 class, 8:00-8:30 is unavailable
-  const has0830Class = scheduledClasses.some(cls => cls.start === '08:30');
-  if (has0830Class && timeOverlaps(startTime, endTime, '08:00', '08:30')) {
-    return false;
+  // Block 30 minutes before each class start time (students arrive early)
+  // For each class, check if the requested time overlaps with the 30-minute pre-class period
+  for (const cls of scheduledClasses) {
+    const preClassStart = addMinutes(cls.start, -30);
+    const preClassEnd = cls.start;
+    // Only block if the pre-class period is valid (not before building hours)
+    if (preClassStart >= BUILDING_HOURS.start && timeOverlaps(startTime, endTime, preClassStart, preClassEnd)) {
+      return false;
+    }
   }
 
   // Get booked slots from database
@@ -128,13 +133,25 @@ export async function calculateAvailableSlots(
 
   const scheduledClasses = getScheduledClassesForDate(room, date);
   const bookedSlots = await getBookedSlotsForDate(room, date);
-  const allBlockedSlots = [...scheduledClasses, ...bookedSlots].sort((a, b) => 
+  
+  // Create pre-class blocking slots (30 minutes before each class)
+  const preClassSlots: TimeSlot[] = scheduledClasses
+    .map(cls => {
+      const preClassStart = addMinutes(cls.start, -30);
+      // Only add pre-class slot if it's within building hours
+      if (preClassStart >= BUILDING_HOURS.start) {
+        return { start: preClassStart, end: cls.start };
+      }
+      return null;
+    })
+    .filter((slot): slot is TimeSlot => slot !== null);
+  
+  // Combine all blocked slots: classes, pre-class periods, and bookings
+  const allBlockedSlots = [...scheduledClasses, ...preClassSlots, ...bookedSlots].sort((a, b) => 
     a.start.localeCompare(b.start)
   );
 
-  // Check if any class starts at 08:30 - if so, 08:00-08:30 is unavailable
-  const has0830Class = scheduledClasses.some(cls => cls.start === '08:30');
-  const buildingOpenTime = has0830Class ? '08:30' : BUILDING_HOURS.start;
+  const buildingOpenTime = BUILDING_HOURS.start;
   const buildingCloseTime = BUILDING_HOURS.end;
 
   // If filtering by specific time slot, check if that slot is available
@@ -144,12 +161,7 @@ export async function calculateAvailableSlots(
       return [];
     }
 
-    // Check 08:30 special case
-    if (has0830Class && timeOverlaps(filterStartTime, filterEndTime, '08:00', '08:30')) {
-      return [];
-    }
-
-    // Check if overlaps with any blocked slot
+    // Check if overlaps with any blocked slot (includes pre-class periods)
     const conflicts = allBlockedSlots.some(blocked =>
       timeOverlaps(filterStartTime, filterEndTime, blocked.start, blocked.end)
     );
@@ -171,12 +183,7 @@ export async function calculateAvailableSlots(
       return [];
     }
 
-    // Check 08:30 special case
-    if (has0830Class && timeOverlaps(filterStartTime, filterEndTimeCalc, '08:00', '08:30')) {
-      return [];
-    }
-
-    // Check if overlaps with any blocked slot
+    // Check if overlaps with any blocked slot (includes pre-class periods)
     const conflicts = allBlockedSlots.some(blocked =>
       timeOverlaps(filterStartTime, filterEndTimeCalc, blocked.start, blocked.end)
     );
@@ -244,7 +251,23 @@ export async function getBlockedSlotsSeparated(room: string, date: string): Prom
 }
 
 // Check if a room has a class starting at 08:30 on a given date
+// (Kept for backward compatibility with schedule page)
 export function has0830Class(room: string, date: string): boolean {
   const scheduledClasses = getScheduledClassesForDate(room, date);
   return scheduledClasses.some(cls => cls.start === '08:30');
+}
+
+// Get all pre-class blocking slots (30 minutes before each class) for a room on a date
+export function getPreClassBlockingSlots(room: string, date: string): TimeSlot[] {
+  const scheduledClasses = getScheduledClassesForDate(room, date);
+  return scheduledClasses
+    .map(cls => {
+      const preClassStart = addMinutes(cls.start, -30);
+      // Only add pre-class slot if it's within building hours
+      if (preClassStart >= BUILDING_HOURS.start) {
+        return { start: preClassStart, end: cls.start };
+      }
+      return null;
+    })
+    .filter((slot): slot is TimeSlot => slot !== null);
 }

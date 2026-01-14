@@ -3,7 +3,6 @@
 import { useEffect, useState, useRef, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { House, Clock, Calendar, CaretDown, CaretUp, X } from 'phosphor-react';
-import { CLASSROOMS } from '@/lib/types';
 import { isTimeSlotAvailable, getScheduledClassesForDate, timeOverlaps } from '@/lib/availability';
 
 type ClassroomStatus = 'available' | 'in-progress';
@@ -100,18 +99,12 @@ const convertTo24Hour = (time12: string): string => {
   return `${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 };
 
-// Get classrooms for a specific floor
-// The first digit after 'D' indicates the floor (D1xx = Floor 1, D2xx = Floor 2, D3xx = Floor 3)
-const getClassroomsForFloor = (floor: number): string[] => {
-  return CLASSROOMS
-    .filter(classroom => {
-      const roomId = classroom.id;
-      if (!roomId.startsWith('D')) return false;
-      const floorDigit = parseInt(roomId.charAt(1));
-      return floorDigit === floor;
-    })
-    .map(classroom => classroom.id);
-};
+interface RoomData {
+  id: string;
+  name: string;
+  category: string;
+  floor: number;
+}
 
 function InteractiveMapPageContent() {
   const router = useRouter();
@@ -142,6 +135,7 @@ function InteractiveMapPageContent() {
   const [error, setError] = useState<string | null>(null);
   const [stylesApplied, setStylesApplied] = useState(false);
   const [classroomStatuses, setClassroomStatuses] = useState<Record<string, ClassroomStatus>>({});
+  const [rooms, setRooms] = useState<RoomData[]>([]);
   // On mobile: show menu by default when map isn't displayed, hide when map is displayed
   // If startTime is in URL (e.g., coming back from booking), show map by default on mobile (hide menu)
   const hasStartTimeInUrl = !!searchParams.get('startTime');
@@ -229,16 +223,72 @@ function InteractiveMapPageContent() {
     return null;
   };
 
+  // Fetch rooms from database when wing changes
+  useEffect(() => {
+    if (!wing || wing !== 'D-Wing') {
+      setRooms([]);
+      return;
+    }
+
+    const fetchRooms = async () => {
+      try {
+        const response = await fetch(`/api/classrooms?wing=${wing}`);
+        const data = await response.json();
+
+        if (data.success) {
+          // Combine all room types
+          const allRooms = [
+            ...(data.data.classrooms || []),
+            ...(data.data.labs || []),
+            ...(data.data.projectRooms || []),
+          ];
+          setRooms(allRooms);
+        } else {
+          console.error('Failed to fetch rooms:', data.message);
+          setRooms([]);
+        }
+      } catch (err) {
+        console.error('Error fetching rooms:', err);
+        setRooms([]);
+      }
+    };
+
+    fetchRooms();
+  }, [wing]);
+
   // Fetch SVG when floor is selected
   useEffect(() => {
     if (!floor) {
       setSvgContent('');
       setLoading(false);
+      setError(null);
+      return;
+    }
+
+    // Check if wing is valid (only D-Wing has maps currently)
+    if (wing !== 'D-Wing') {
+      setSvgContent('');
+      setLoading(false);
+      setError('This wing does not exist.');
       return;
     }
 
     const floorNum = getFloorNumber(floor);
-    if (!floorNum) return;
+    if (!floorNum) {
+      setSvgContent('');
+      setLoading(false);
+      setError('Invalid floor selection.');
+      return;
+    }
+
+    // Check if floor exists for this wing (by checking if rooms exist for this floor)
+    const floorRooms = rooms.filter(room => room.floor === floorNum);
+    if (rooms.length > 0 && floorRooms.length === 0) {
+      setSvgContent('');
+      setLoading(false);
+      setError(`Floor ${floorNum} does not exist for ${wing}. Please select a valid floor.`);
+      return;
+    }
 
     setLoading(true);
     setError(null);
@@ -249,7 +299,9 @@ function InteractiveMapPageContent() {
     fetch(svgPath)
       .then(response => {
         console.log('📡 SVG fetch response:', response.ok);
-        if (!response.ok) throw new Error(`Failed to load SVG: ${svgPath}`);
+        if (!response.ok) {
+          throw new Error(`Floor plan not available for ${wing} Floor ${floorNum}.`);
+        }
         return response.text();
       })
       .then(svgText => {
@@ -264,8 +316,9 @@ function InteractiveMapPageContent() {
         console.error('❌ SVG fetch error:', err);
         setError(err.message);
         setLoading(false);
+        setSvgContent('');
       });
-  }, [floor]);
+  }, [floor, wing, rooms]);
 
   // Check classroom availability when time is selected
   // Also depends on svgContent to re-run when SVG loads from URL params
@@ -300,15 +353,17 @@ function InteractiveMapPageContent() {
     setError(null);
 
     const floorNum = getFloorNumber(floor);
-    if (!floorNum) return;
+    if (!floorNum || rooms.length === 0) return;
 
-    const classrooms = getClassroomsForFloor(floorNum);
+    // Filter rooms by floor
+    const floorRooms = rooms.filter(room => room.floor === floorNum);
     const endTime24 = calculateEndTime(startTime, parseFloat(duration));
 
     const checkAvailability = async () => {
       const statuses: Record<string, ClassroomStatus> = {};
       
-      for (const roomId of classrooms) {
+      for (const room of floorRooms) {
+        const roomId = room.id;
         // Check if there's a class in progress
         const scheduledClasses = getScheduledClassesForDate(roomId, date);
         const hasClassInProgress = scheduledClasses.some(cls => 
@@ -330,7 +385,7 @@ function InteractiveMapPageContent() {
     };
 
     checkAvailability();
-  }, [floor, date, startTime, duration, svgContent]);
+  }, [floor, date, startTime, duration, svgContent, rooms]);
 
   // Add wheel event listener with passive: false to allow preventDefault
   useEffect(() => {
@@ -704,18 +759,16 @@ function InteractiveMapPageContent() {
                   <House size={16} className="inline mr-1" />
                   Wing
                 </label>
-                <select
-                  id="wing"
-                  value={wing}
-                  onChange={(e) => {
-                    setWing(e.target.value);
-                    if (e.target.value !== 'D-Wing') {
-                      setFloor('');
-                      setDate('');
-                      setStartTime('');
-                      setDuration('0.5');
-                    }
-                  }}
+                  <select
+                    id="wing"
+                    value={wing}
+                    onChange={(e) => {
+                      setWing(e.target.value);
+                      if (e.target.value !== 'D-Wing') {
+                        setFloor('');
+                        // Preserve date and time when changing wing
+                      }
+                    }}
                   className="w-full px-4 py-2 rounded-lg border transition"
                   style={{
                     backgroundColor: 'var(--color-bg)',
@@ -756,9 +809,7 @@ function InteractiveMapPageContent() {
                     value={floor}
                     onChange={(e) => {
                       setFloor(e.target.value);
-                      setDate('');
-                      setStartTime('');
-                      setDuration('0.5');
+                      // Preserve date and time when changing floor - availability will re-check automatically
                     }}
                     className="w-full px-4 py-2 rounded-lg border transition"
                     style={{
@@ -932,6 +983,14 @@ function InteractiveMapPageContent() {
               <p className="text-lg" style={{ color: 'var(--color-text-muted)' }}>
                 Please select a wing and floor to view the map
               </p>
+            </div>
+          </div>
+        ) : wing && wing !== 'D-Wing' ? (
+          <div className="flex-1 flex items-center justify-center p-4 md:mt-0 mt-0" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
+            <div className="bg-red-50 border-2 border-red-200 rounded-xl p-8 max-w-md">
+              <div className="text-red-600 text-4xl mb-4">⚠️</div>
+              <h2 className="text-red-900 font-bold text-xl mb-2">Wing Not Available</h2>
+              <p className="text-red-800 mb-4">This wing does not exist.</p>
             </div>
           </div>
         ) : loading ? (

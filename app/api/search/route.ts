@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { TimeSlot } from '@/lib/types';
-import { calculateAvailableSlots } from '@/lib/availability';
+import { TimeSlot, BUILDING_HOURS } from '@/lib/types';
+import { calculateAvailableSlots, addMinutes } from '@/lib/availability';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -178,18 +178,78 @@ export async function GET(request: NextRequest) {
         continue;
       }
 
-      const availableSlots = await calculateAvailableSlots(
+      // First check if the requested time slot is available
+      const requestedSlotAvailable = await calculateAvailableSlots(
         room.room_number,
         date,
         startTime || undefined,
         adjustedEndTime || undefined
       );
 
-      // Only include rooms with available slots
-      if (availableSlots.length > 0) {
-        // Calculate available_until (end of last slot)
-        const lastSlot = availableSlots[availableSlots.length - 1];
-        const availableUntilDate = new Date(`${date}T${lastSlot.end}:00`);
+      // Only include rooms if the requested slot is available
+      if (requestedSlotAvailable.length > 0) {
+        // Get ALL available slots for the day to find when availability ends
+        const allAvailableSlots = await calculateAvailableSlots(
+          room.room_number,
+          date
+        );
+
+        // Find the continuous block of availability that contains the requested start time
+        let availableUntil = adjustedEndTime || (startTime ? addMinutes(startTime, 30) : BUILDING_HOURS.end);
+        
+        if (startTime && allAvailableSlots.length > 0) {
+          // Find the slot that contains the requested start time
+          // A slot contains the start time if: slot.start <= startTime < slot.end
+          const containingSlot = allAvailableSlots.find(slot => 
+            slot.start <= startTime && slot.end > startTime
+          );
+          
+          if (containingSlot) {
+            // Find all consecutive slots starting from this one
+            // Slots are consecutive if one slot's end equals the next slot's start
+            let currentEnd = containingSlot.end;
+            let foundMore = true;
+            
+            while (foundMore) {
+              foundMore = false;
+              // Look for a slot that starts exactly where the current one ends
+              const nextSlot = allAvailableSlots.find(slot => slot.start === currentEnd);
+              if (nextSlot) {
+                currentEnd = nextSlot.end;
+                foundMore = true;
+              }
+            }
+            
+            availableUntil = currentEnd;
+          } else {
+            // If no containing slot found, the requested time might be at a boundary
+            // Check if startTime equals any slot start
+            const exactSlot = allAvailableSlots.find(slot => slot.start === startTime);
+            if (exactSlot) {
+              let currentEnd = exactSlot.end;
+              let foundMore = true;
+              
+              while (foundMore) {
+                foundMore = false;
+                const nextSlot = allAvailableSlots.find(slot => slot.start === currentEnd);
+                if (nextSlot) {
+                  currentEnd = nextSlot.end;
+                  foundMore = true;
+                }
+              }
+              
+              availableUntil = currentEnd;
+            } else {
+              // If no slot found, use the requested end time
+              availableUntil = adjustedEndTime || addMinutes(startTime, 30);
+            }
+          }
+        } else if (allAvailableSlots.length > 0) {
+          // No start time specified, use the end of the last available slot
+          availableUntil = allAvailableSlots[allAvailableSlots.length - 1].end;
+        }
+
+        const availableUntilDate = new Date(`${date}T${availableUntil}:00`);
 
         // Build equipment array
         const equipment: string[] = [];
@@ -210,7 +270,7 @@ export async function GET(request: NextRequest) {
           is_private: room.category === 'study_space',
           equipment,
           available_until: availableUntilDate.toISOString(),
-          availableSlots,
+          availableSlots: requestedSlotAvailable,
           isAccessible: room.is_accessible,
           hasProjector: room.has_projector,
         });
