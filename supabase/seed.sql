@@ -48,7 +48,8 @@ BEGIN
     (wing_d2_id, 'D212', 'classroom', 35, true, true),
     (wing_d2_id, 'D225', 'classroom', 35, true, true),
     (wing_d2_id, 'D226', 'classroom', 35, true, true),
-    (wing_d2_id, 'D227', 'classroom', 35, true, true);
+    (wing_d2_id, 'D227', 'classroom', 35, true, true),
+    (wing_d2_id, 'D239', 'study_space', NULL, true, false);
 
     -- E. INSERT FLOOR 3 ROOMS
     -- D312 (ITDB Lab)
@@ -62,6 +63,8 @@ BEGIN
     (wing_d3_id, 'D315', 'classroom', 35, true, true),
     (wing_d3_id, 'D316', 'classroom', 35, true, true),
     (wing_d3_id, 'D325', 'classroom', 40, true, true),
-    (wing_d3_id, 'D327', 'classroom', 40, true, true);
+    (wing_d3_id, 'D327', 'classroom', 40, true, true),
+    (wing_d3_id, 'D332', 'study_space', NULL, true, false),
+    (wing_d3_id, 'D330', 'study_space', NULL, true, false);
 
 END $$;
