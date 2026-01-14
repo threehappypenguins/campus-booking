@@ -47,16 +47,16 @@ function getSampleBookings(): { upcoming: Booking[]; past: Booking[] } {
   const upcoming: Booking[] = [
     {
       id: 'sample-1',
-      title: 'Study Room B202',
+      title: 'Study Room D213',
       status: 'active',
       start_time: upcomingDate1.toISOString(),
       end_time: new Date(upcomingDate1.getTime() + 1.5 * 60 * 60 * 1000).toISOString(), // 1.5 hours
       room: {
         id: 'room-1',
-        room_number: 'B202',
+        room_number: 'D213',
         wing: {
           id: 1,
-          name: 'B-Wing',
+          name: 'D-Wing',
           floor: 2,
         },
       },
