@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { CLASSROOMS, TimeSlot } from '@/lib/types';
+import { createClient } from '@supabase/supabase-js';
+import { TimeSlot } from '@/lib/types';
 import { calculateAvailableSlots } from '@/lib/availability';
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+);
 
 interface AvailableClassroom {
   room: string;
+  category: string;
   availableSlots: TimeSlot[];
-}
-
-// Helper to extract wing from room ID (e.g., "D313" -> "D-Wing")
-function getWingFromRoom(roomId: string): string {
-  const firstChar = roomId.charAt(0).toUpperCase();
-  return `${firstChar}-Wing`;
 }
 
 export async function GET(request: NextRequest) {
@@ -95,38 +96,73 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const availableClassrooms: AvailableClassroom[] = [];
+  try {
+    // Fetch rooms from database for the selected wing
+    const { data: rooms, error } = await supabase
+      .from('rooms')
+      .select(`
+        id,
+        room_number,
+        category,
+        capacity,
+        is_accessible,
+        has_projector,
+        wings!inner (
+          name,
+          floor
+        )
+      `)
+      .eq('wings.name', wing)
+      .order('room_number', { ascending: true });
 
-  // Filter classrooms by wing
-  const classroomsInWing = CLASSROOMS.filter(classroom => {
-    const classroomWing = getWingFromRoom(classroom.id);
-    return classroomWing === wing;
-  });
-
-  // Check each classroom in the selected wing
-  for (const classroom of classroomsInWing) {
-    const availableSlots = await calculateAvailableSlots(
-      classroom.id,
-      date,
-      startTime || undefined,
-      endTime || undefined
-    );
-
-    // Only include classrooms with available slots
-    if (availableSlots.length > 0) {
-      availableClassrooms.push({
-        room: classroom.id,
-        availableSlots,
-      });
+    if (error) {
+      console.error('Supabase error:', error);
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Failed to fetch rooms from database',
+        },
+        { status: 500 }
+      );
     }
+
+    const availableClassrooms: AvailableClassroom[] = [];
+
+    // Check each room for availability
+    for (const room of rooms || []) {
+      const availableSlots = await calculateAvailableSlots(
+        room.room_number,
+        date,
+        startTime || undefined,
+        endTime || undefined
+      );
+
+      // Only include rooms with available slots
+      if (availableSlots.length > 0) {
+        availableClassrooms.push({
+          room: room.room_number,
+          category: room.category,
+          availableSlots,
+        });
+      }
+    }
+
+    // Sort by room number
+    availableClassrooms.sort((a, b) => a.room.localeCompare(b.room));
+
+    return NextResponse.json({
+      success: true,
+      data: availableClassrooms,
+      count: availableClassrooms.length,
+    });
+  } catch (error) {
+    console.error('Error fetching available classrooms:', error);
+    return NextResponse.json(
+      {
+        success: false,
+        message: error instanceof Error ? error.message : 'Failed to fetch available classrooms',
+      },
+      { status: 500 }
+    );
   }
-
-  // Sort by room ID
-  availableClassrooms.sort((a, b) => a.room.localeCompare(b.room));
-
-  return NextResponse.json({
-    success: true,
-    data: availableClassrooms,
-    count: availableClassrooms.length,
-  });
 }
