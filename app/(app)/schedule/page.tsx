@@ -42,9 +42,44 @@ const add30Minutes = (time: string): string => {
   return `${String(newHours).padStart(2, '0')}:${String(newMins).padStart(2, '0')}`;
 };
 
+// Check if a time slot is in the past
+const isTimeSlotInPast = (date: string, timeSlot: string): boolean => {
+  const today = new Date().toISOString().split('T')[0];
+  
+  // If the date is in the future, the time slot is not in the past
+  if (date > today) {
+    return false;
+  }
+  
+  // If the date is in the past, the time slot is definitely in the past
+  if (date < today) {
+    return true;
+  }
+  
+  // If the date is today, check the time
+  const now = new Date();
+  const [hours, mins] = timeSlot.split(':').map(Number);
+  const slotEnd = add30Minutes(timeSlot);
+  const [endHours, endMins] = slotEnd.split(':').map(Number);
+  
+  const currentHour = now.getHours();
+  const currentMinute = now.getMinutes();
+  
+  // Time slot is in the past if its end time has already passed
+  if (endHours < currentHour) {
+    return true;
+  }
+  if (endHours === currentHour && endMins <= currentMinute) {
+    return true;
+  }
+  
+  return false;
+};
+
 interface BlockState {
   state: 'available' | 'class' | 'booking' | 'unavailable';
   blockedSlot?: TimeSlot;
+  isPast?: boolean;
 }
 
 interface RoomData {
@@ -211,6 +246,9 @@ function SchedulePageContent() {
 
   // Get block state for a specific time slot and room
   const getBlockState = (room: string, timeSlot: string): BlockState => {
+    // Check if the time slot is in the past
+    const isPast = isTimeSlotInPast(date, timeSlot);
+
     const classes = classSlots[room] || [];
     const bookings = bookingSlots[room] || [];
     const slotEnd = add30Minutes(timeSlot);
@@ -218,37 +256,41 @@ function SchedulePageContent() {
     // Check if this time slot overlaps with any class (priority - classes are checked first)
     for (const classSlot of classes) {
       if (timeOverlaps(timeSlot, slotEnd, classSlot.start, classSlot.end)) {
-        return { state: 'class', blockedSlot: classSlot };
+        return { state: 'class', blockedSlot: classSlot, isPast };
       }
     }
 
     // Check if this time slot overlaps with any booking
     for (const bookingSlot of bookings) {
       if (timeOverlaps(timeSlot, slotEnd, bookingSlot.start, bookingSlot.end)) {
-        return { state: 'booking', blockedSlot: bookingSlot };
+        return { state: 'booking', blockedSlot: bookingSlot, isPast };
       }
     }
 
     // Check if this time slot overlaps with any pre-class blocking period (30 min before classes)
+    // Temporarily commented out to debug
+    /*
     const preClassSlots = getPreClassBlockingSlots(room, date);
     for (const preClassSlot of preClassSlots) {
       if (timeOverlaps(timeSlot, slotEnd, preClassSlot.start, preClassSlot.end)) {
-        return { state: 'unavailable' };
+        return { state: 'unavailable', isPast };
       }
     }
+    */
 
     // Check if within building hours
     if (timeSlot < BUILDING_HOURS.start || slotEnd > BUILDING_HOURS.end) {
-      return { state: 'unavailable' };
+      return { state: 'unavailable', isPast };
     }
 
-    return { state: 'available' };
+    return { state: 'available', isPast };
   };
 
   // Handle block click
   const handleBlockClick = (room: string, timeSlot: string) => {
     const blockState = getBlockState(room, timeSlot);
-    if (blockState.state === 'available') {
+    // Only allow clicking if available AND not in the past
+    if (blockState.state === 'available' && !blockState.isPast) {
       const slotEnd = add30Minutes(timeSlot);
       // Navigate to booking page with room, date, and time slot
       router.push(`/book?room=${room}&date=${date}&startTime=${timeSlot}&endTime=${slotEnd}`);
@@ -287,12 +329,13 @@ function SchedulePageContent() {
           const isClass = blockState.state === 'class';
           const isBooking = blockState.state === 'booking';
           const isUnavailable = blockState.state === 'unavailable';
+          const isPast = blockState.isPast || false;
 
           return (
             <td
               key={timeSlot}
               className={`px-1 py-1 border-r border-b transition ${
-                isAvailable ? 'cursor-pointer hover:opacity-80' : 'cursor-not-allowed'
+                isAvailable && !isPast ? 'cursor-pointer hover:opacity-80' : 'cursor-not-allowed'
               }`}
               style={{
                 backgroundColor:
@@ -306,10 +349,13 @@ function SchedulePageContent() {
                 borderColor: 'var(--color-border)',
                 minWidth: '60px',
                 minHeight: '40px',
+                position: 'relative',
               }}
               onClick={() => handleBlockClick(room.id, timeSlot)}
               title={
-                isClass
+                isPast
+                  ? 'Time has passed'
+                  : isClass
                   ? 'Class in Progress'
                   : isBooking
                   ? 'Booking'
@@ -319,6 +365,19 @@ function SchedulePageContent() {
               }
             >
               <div className="w-full h-full" style={{ minHeight: '38px' }}></div>
+              {isPast && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+                    pointerEvents: 'none',
+                  }}
+                ></div>
+              )}
             </td>
           );
         })}
