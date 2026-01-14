@@ -3,8 +3,8 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { House, Calendar } from 'phosphor-react';
-import { Classroom, TimeSlot } from '@/lib/types';
-import { CLASSROOMS, BUILDING_HOURS } from '@/lib/types';
+import { TimeSlot } from '@/lib/types';
+import { BUILDING_HOURS } from '@/lib/types';
 import { timeOverlaps, addMinutes, has0830Class } from '@/lib/availability';
 
 const WINGS = ['A-Wing', 'B-Wing', 'C-Wing', 'D-Wing'] as const;
@@ -47,6 +47,23 @@ interface BlockState {
   blockedSlot?: TimeSlot;
 }
 
+interface RoomData {
+  id: string;
+  name: string;
+  capacity: number;
+  hasProjector: boolean;
+  isAccessible: boolean;
+  category: string;
+  wing: string;
+  floor: number;
+}
+
+interface GroupedRooms {
+  classrooms: RoomData[];
+  labs: RoomData[];
+  projectRooms: RoomData[];
+}
+
 function SchedulePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -54,7 +71,11 @@ function SchedulePageContent() {
   // Initialize state from URL parameters
   const [wing, setWing] = useState<string>(searchParams.get('wing') || '');
   const [date, setDate] = useState(searchParams.get('date') || '');
-  const [classrooms, setClassrooms] = useState<Classroom[]>([]);
+  const [groupedRooms, setGroupedRooms] = useState<GroupedRooms>({
+    classrooms: [],
+    labs: [],
+    projectRooms: [],
+  });
   const [classSlots, setClassSlots] = useState<{ [room: string]: TimeSlot[] }>({});
   const [bookingSlots, setBookingSlots] = useState<{ [room: string]: TimeSlot[] }>({});
   const [loading, setLoading] = useState(false);
@@ -93,17 +114,57 @@ function SchedulePageContent() {
     return dayOfWeek === 0 || dayOfWeek === 6;
   };
 
-  // Extract wing from room ID
-  const getWingFromRoom = (roomId: string): string => {
-    const firstChar = roomId.charAt(0).toUpperCase();
-    return `${firstChar}-Wing`;
-  };
+  // Fetch rooms from database when wing changes
+  useEffect(() => {
+    if (!wing) {
+      setGroupedRooms({ classrooms: [], labs: [], projectRooms: [] });
+      return;
+    }
 
-  // Fetch blocked slots for all classrooms in the selected wing
+    const fetchRooms = async () => {
+      setLoading(true);
+      setError(null);
+
+      try {
+        const response = await fetch(`/api/classrooms?wing=${wing}`);
+        const data = await response.json();
+
+        if (data.success) {
+          setGroupedRooms({
+            classrooms: data.data.classrooms || [],
+            labs: data.data.labs || [],
+            projectRooms: data.data.projectRooms || [],
+          });
+        } else {
+          setError(data.message || 'Failed to fetch rooms');
+          setGroupedRooms({ classrooms: [], labs: [], projectRooms: [] });
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to fetch rooms');
+        setGroupedRooms({ classrooms: [], labs: [], projectRooms: [] });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchRooms();
+  }, [wing]);
+
+  // Fetch blocked slots for all rooms in the selected wing
   useEffect(() => {
     if (!wing || !date) {
       setClassSlots({});
       setBookingSlots({});
+      return;
+    }
+
+    const allRooms = [
+      ...groupedRooms.classrooms,
+      ...groupedRooms.labs,
+      ...groupedRooms.projectRooms,
+    ];
+
+    if (allRooms.length === 0) {
       return;
     }
 
@@ -112,24 +173,18 @@ function SchedulePageContent() {
       setError(null);
 
       try {
-        // Get classrooms in the selected wing
-        const classroomsInWing = CLASSROOMS.filter(classroom => {
-          const classroomWing = getWingFromRoom(classroom.id);
-          return classroomWing === wing;
-        });
-
-        // Fetch blocked slots for each classroom
-        const blockedPromises = classroomsInWing.map(async (classroom) => {
-          const response = await fetch(`/api/blocked-slots?room=${classroom.id}&date=${date}`);
+        // Fetch blocked slots for each room
+        const blockedPromises = allRooms.map(async (room) => {
+          const response = await fetch(`/api/blocked-slots?room=${room.id}&date=${date}`);
           const data = await response.json();
           if (data.success) {
             return { 
-              room: classroom.id, 
+              room: room.id, 
               classes: data.data.classes || [],
               bookings: data.data.bookings || [],
             };
           }
-          return { room: classroom.id, classes: [], bookings: [] };
+          return { room: room.id, classes: [], bookings: [] };
         });
 
         const blockedResults = await Promise.all(blockedPromises);
@@ -152,24 +207,9 @@ function SchedulePageContent() {
     };
 
     fetchBlockedSlots();
-  }, [wing, date]);
+  }, [wing, date, groupedRooms]);
 
-  // Update classrooms when wing changes
-  useEffect(() => {
-    if (!wing) {
-      setClassrooms([]);
-      return;
-    }
-
-    const classroomsInWing = CLASSROOMS.filter(classroom => {
-      const classroomWing = getWingFromRoom(classroom.id);
-      return classroomWing === wing;
-    }).sort((a, b) => a.id.localeCompare(b.id));
-
-    setClassrooms(classroomsInWing);
-  }, [wing]);
-
-  // Get block state for a specific time slot and classroom
+  // Get block state for a specific time slot and room
   const getBlockState = (room: string, timeSlot: string): BlockState => {
     const classes = classSlots[room] || [];
     const bookings = bookingSlots[room] || [];
@@ -222,6 +262,71 @@ function SchedulePageContent() {
     }
   };
 
+  // Render room rows for a category
+  const renderRoomRows = (rooms: RoomData[]) => {
+    return rooms.map((room) => (
+      <tr key={room.id}>
+        <td
+          className="sticky left-0 z-10 py-3 font-semibold border-r border-b px-2 md:px-4"
+          style={{
+            backgroundColor: 'var(--color-bg)',
+            borderColor: 'var(--color-border)',
+            color: 'var(--color-text)',
+            width: 'auto',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {room.id}
+        </td>
+        {TIME_SLOTS.map((timeSlot) => {
+          const blockState = getBlockState(room.id, timeSlot);
+          const isAvailable = blockState.state === 'available';
+          const isClass = blockState.state === 'class';
+          const isBooking = blockState.state === 'booking';
+          const isUnavailable = blockState.state === 'unavailable';
+
+          return (
+            <td
+              key={timeSlot}
+              className={`px-1 py-1 border-r border-b transition ${
+                isAvailable ? 'cursor-pointer hover:opacity-80' : 'cursor-not-allowed'
+              }`}
+              style={{
+                backgroundColor:
+                  isClass
+                    ? '#005daa' // NSCC deep blue for classes
+                    : isBooking
+                    ? '#4da3ff' // Lighter blue for bookings
+                    : isUnavailable
+                    ? '#e5e7eb' // Gray for unavailable
+                    : '#ffffff', // White for available
+                borderColor: 'var(--color-border)',
+                minWidth: '60px',
+                minHeight: '40px',
+              }}
+              onClick={() => handleBlockClick(room.id, timeSlot)}
+              title={
+                isClass
+                  ? 'Class in Progress'
+                  : isBooking
+                  ? 'Booking'
+                  : isUnavailable
+                  ? 'Unavailable'
+                  : `Available: ${formatTime12Hour(timeSlot)} - ${formatTime12Hour(add30Minutes(timeSlot))}`
+              }
+            >
+              <div className="w-full h-full" style={{ minHeight: '38px' }}></div>
+            </td>
+          );
+        })}
+      </tr>
+    ));
+  };
+
+  const hasAnyRooms = groupedRooms.classrooms.length > 0 || 
+                      groupedRooms.labs.length > 0 || 
+                      groupedRooms.projectRooms.length > 0;
+
   return (
     <div
       className="p-4 md:p-8"
@@ -236,7 +341,7 @@ function SchedulePageContent() {
             Classroom Schedule
           </h1>
           <p className="text-base text-gray-600" style={{ color: 'var(--color-text-muted)' }}>
-            View and book available time slots for classrooms
+            View and book available time slots for classrooms, labs, and project rooms
           </p>
         </div>
 
@@ -277,7 +382,7 @@ function SchedulePageContent() {
                     value={w}
                     disabled={!AVAILABLE_WINGS.includes(w as typeof AVAILABLE_WINGS[number])}
                   >
-                    {w} {!AVAILABLE_WINGS.includes(w as typeof AVAILABLE_WINGS[number])}
+                    {w} {!AVAILABLE_WINGS.includes(w as typeof AVAILABLE_WINGS[number]) && '(Coming Soon)'}
                   </option>
                 ))}
               </select>
@@ -325,7 +430,7 @@ function SchedulePageContent() {
         )}
 
         {/* Schedule Grid */}
-        {wing && date && !loading && (
+        {wing && date && !loading && hasAnyRooms && (
           <div
             className="rounded-xl shadow-lg overflow-hidden"
             style={{
@@ -347,7 +452,7 @@ function SchedulePageContent() {
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      Classroom
+                      Room
                     </th>
                     {TIME_SLOTS.map((timeSlot) => (
                       <th
@@ -366,63 +471,65 @@ function SchedulePageContent() {
                   </tr>
                 </thead>
                 <tbody>
-                  {classrooms.map((classroom) => (
-                    <tr key={classroom.id}>
-                      <td
-                        className="sticky left-0 z-10 py-3 font-semibold border-r border-b px-2 md:px-4"
-                        style={{
-                          backgroundColor: 'var(--color-bg)',
-                          borderColor: 'var(--color-border)',
-                          color: 'var(--color-text)',
-                          width: 'auto',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {classroom.id}
-                      </td>
-                      {TIME_SLOTS.map((timeSlot) => {
-                        const blockState = getBlockState(classroom.id, timeSlot);
-                        const isAvailable = blockState.state === 'available';
-                        const isClass = blockState.state === 'class';
-                        const isBooking = blockState.state === 'booking';
-                        const isUnavailable = blockState.state === 'unavailable';
+                  {/* Classrooms Section */}
+                  {groupedRooms.classrooms.length > 0 && (
+                    <>
+                      <tr>
+                        <td
+                          colSpan={TIME_SLOTS.length + 1}
+                          className="py-2 px-2 md:px-4 font-bold border-b"
+                          style={{
+                            backgroundColor: 'var(--color-bg-muted)',
+                            borderColor: 'var(--color-border)',
+                            color: 'var(--color-primary)',
+                          }}
+                        >
+                          Classrooms
+                        </td>
+                      </tr>
+                      {renderRoomRows(groupedRooms.classrooms)}
+                    </>
+                  )}
 
-                        return (
-                          <td
-                            key={timeSlot}
-                            className={`px-1 py-1 border-r border-b transition ${
-                              isAvailable ? 'cursor-pointer hover:opacity-80' : 'cursor-not-allowed'
-                            }`}
-                            style={{
-                              backgroundColor:
-                                isClass
-                                  ? '#005daa' // NSCC deep blue for classes
-                                  : isBooking
-                                  ? '#4da3ff' // Lighter blue for bookings
-                                  : isUnavailable
-                                  ? '#e5e7eb' // Gray for unavailable
-                                  : '#ffffff', // White for available
-                              borderColor: 'var(--color-border)',
-                              minWidth: '60px',
-                              minHeight: '40px',
-                            }}
-                            onClick={() => handleBlockClick(classroom.id, timeSlot)}
-                            title={
-                              isClass
-                                ? 'Class in Progress'
-                                : isBooking
-                                ? 'Booking'
-                                : isUnavailable
-                                ? 'Unavailable'
-                                : `Available: ${formatTime12Hour(timeSlot)} - ${formatTime12Hour(add30Minutes(timeSlot))}`
-                            }
-                          >
-                            <div className="w-full h-full" style={{ minHeight: '38px' }}></div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
+                  {/* Labs Section */}
+                  {groupedRooms.labs.length > 0 && (
+                    <>
+                      <tr>
+                        <td
+                          colSpan={TIME_SLOTS.length + 1}
+                          className="py-2 px-2 md:px-4 font-bold border-b"
+                          style={{
+                            backgroundColor: 'var(--color-bg-muted)',
+                            borderColor: 'var(--color-border)',
+                            color: 'var(--color-primary)',
+                          }}
+                        >
+                          Labs
+                        </td>
+                      </tr>
+                      {renderRoomRows(groupedRooms.labs)}
+                    </>
+                  )}
+
+                  {/* Project Rooms Section */}
+                  {groupedRooms.projectRooms.length > 0 && (
+                    <>
+                      <tr>
+                        <td
+                          colSpan={TIME_SLOTS.length + 1}
+                          className="py-2 px-2 md:px-4 font-bold border-b"
+                          style={{
+                            backgroundColor: 'var(--color-bg-muted)',
+                            borderColor: 'var(--color-border)',
+                            color: 'var(--color-primary)',
+                          }}
+                        >
+                          Project Rooms
+                        </td>
+                      </tr>
+                      {renderRoomRows(groupedRooms.projectRooms)}
+                    </>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -443,7 +550,7 @@ function SchedulePageContent() {
         )}
 
         {/* Empty State */}
-        {wing && date && !loading && classrooms.length === 0 && (
+        {wing && date && !loading && !hasAnyRooms && (
           <div
             className="p-8 rounded-xl text-center"
             style={{
@@ -452,13 +559,13 @@ function SchedulePageContent() {
             }}
           >
             <p style={{ color: 'var(--color-text-muted)' }}>
-              No classrooms found for the selected wing.
+              No rooms found for the selected wing.
             </p>
           </div>
         )}
 
         {/* Legend */}
-        {wing && date && !loading && classrooms.length > 0 && (
+        {wing && date && !loading && hasAnyRooms && (
           <div
             className="mt-6 p-4 rounded-lg"
             style={{
