@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal, MapPin, PaperPlaneTilt, UserPlus, Users, Check, Book, MapTrifold, Star, Desktop } from 'phosphor-react';
 import { ActionTile } from '../components/ActionTile';
 import InviteModal from '../components/InviteFriendModal';
-//import type { BookingDetails } from '@/lib/inviteFriend';
 
 interface Room {
     room_number: string;
@@ -26,17 +25,77 @@ interface BookingsApiResponse {
     };
 }
 
+// Helper function to get next available 30-minute time slot
+const getNextTimeSlot = (): string => {
+    const now = new Date();
+    const minutes = now.getMinutes();
+    const hours = now.getHours();
+    
+    // Round up to next 30-minute mark
+    let nextMinutes = minutes <= 30 ? 30 : 60;
+    let nextHours = hours;
+    
+    if (nextMinutes === 60) {
+        nextMinutes = 0;
+        nextHours = hours + 1;
+    }
+    
+    // If it's past 4:00 PM or would go past 4:00 PM, default to 9:00 AM tomorrow
+    if (nextHours >= 16) {
+        nextHours = 9;
+        nextMinutes = 0;
+    }
+    
+    return `${String(nextHours).padStart(2, '0')}:${String(nextMinutes).padStart(2, '0')}`;
+};
+
 export default function DashboardPage(){
     const router = useRouter();
     const [searchDate, setSearchDate] = useState<string>(() => {
         const today = new Date();
         return today.toISOString().split('T')[0];
     });
-    const [searchTime, setSearchTime] = useState<string>('09:00');
+    const [searchTime, setSearchTime] = useState<string>(() => getNextTimeSlot());
     const [duration, setDuration] = useState<string>('0.5');
+    const [availableTimeOptions, setAvailableTimeOptions] = useState<string[]>([]);
+
+    // Generate available time options based on selected date
+    useEffect(() => {
+        const allTimes = [
+            '08:00', '08:30', '09:00', '09:30', '10:00', '10:30',
+            '11:00', '11:30', '12:00', '12:30', '13:00', '13:30',
+            '14:00', '14:30', '15:00', '15:30', '16:00'
+        ];
+
+        const today = new Date().toISOString().split('T')[0];
+        
+        if (searchDate === today) {
+            // Only show times from current time onwards
+            const now = new Date();
+            const currentHour = now.getHours();
+            const currentMinute = now.getMinutes();
+            
+            const filteredTimes = allTimes.filter(time => {
+                const [hour, minute] = time.split(':').map(Number);
+                if (hour > currentHour) return true;
+                if (hour === currentHour && minute > currentMinute) return true;
+                return false;
+            });
+            
+            setAvailableTimeOptions(filteredTimes);
+            
+            // If current searchTime is not available, reset to next available slot
+            if (filteredTimes.length > 0 && !filteredTimes.includes(searchTime)) {
+                setSearchTime(filteredTimes[0]);
+            }
+        } else {
+            // Future date - show all times
+            setAvailableTimeOptions(allTimes);
+        }
+    }, [searchDate]);
 
     const [showMoreFilters, setShowMoreFilters] = useState<boolean>(false);
-    const [roomType, setRoomType] = useState<string[]>(['Classroom', 'Project Room']);
+    const [roomType, setRoomType] = useState<string[]>(['Classroom', 'Lab', 'Project Room']);
     const [isPrivate, setIsPrivate] = useState<boolean>(false);
     const [equipment, setEquipment] = useState<string[]>([]);
     const [campus, setCampus] = useState<string>('it-campus');
@@ -44,9 +103,8 @@ export default function DashboardPage(){
     const [wing, setWing] = useState<string>('D-Wing');
     const [floor, setFloor] = useState<string>('');
 
-// Invite Modal State
+    // Invite Modal State
     const [showInviteModal, setShowInviteModal] = useState(false);
-    //const [selectedBooking, setSelectedBooking] = useState<BookingDetails | null>(null);
     const [selectedBooking, setSelectedBooking] = useState<any | null>(null);
 
     const handleSearch = (): void => {
@@ -66,14 +124,12 @@ export default function DashboardPage(){
             startTime: searchTime,
             endTime: endTime,
             wing,
-            floor,
-            campus,
-            building,
-            isPrivate: isPrivate.toString(),
-            duration,
-            roomType: roomType.join(','),      // array -> comma-separated
-            equipment: equipment.join(','),    // array -> comma-separated
+            roomType: roomType.join(','),
         });
+
+        // Only add optional params if they have values
+        if (floor) params.append('floor', floor);
+        if (isPrivate) params.append('isPrivate', 'true');
 
         router.push(`/search?${params.toString()}`);
     };
@@ -142,7 +198,7 @@ export default function DashboardPage(){
             date: formattedDate,
             startTime: formatTime(booking.start_time),
             endTime: formatTime(booking.end_time),
-            wing: 'D-Wing', // You might want to get this from the booking data
+            wing: 'D-Wing',
             floor: booking.room.floor || 1
         });
         setShowInviteModal(true);
@@ -181,7 +237,19 @@ export default function DashboardPage(){
                             <input
                                 type="date"
                                 value={searchDate}
-                                onChange={(e) => setSearchDate(e.target.value)}
+                                min={new Date().toISOString().split('T')[0]}
+                                onChange={(e) => {
+                                    const selectedDate = e.target.value;
+                                    if (selectedDate) {
+                                        const date = new Date(selectedDate + 'T00:00:00');
+                                        const dayOfWeek = date.getDay();
+                                        if (dayOfWeek === 0 || dayOfWeek === 6) {
+                                            alert('The campus is closed on weekends (Saturday and Sunday). Please select a weekday.');
+                                            return;
+                                        }
+                                    }
+                                    setSearchDate(selectedDate);
+                                }}
                                 className="flex-1 outline-none text-base py-2 px-3 rounded-lg"
                                 style={{
                                     backgroundColor: 'var(--color-bg-muted)',
@@ -204,23 +272,20 @@ export default function DashboardPage(){
                                         border: '1px solid var(--color-border)'
                                     }}
                                 >
-                                    <option value="08:00">08:00 AM</option>
-                                    <option value="08:30">08:30 AM</option>
-                                    <option value="09:00">09:00 AM</option>
-                                    <option value="09:30">09:30 AM</option>
-                                    <option value="10:00">10:00 AM</option>
-                                    <option value="10:30">10:30 AM</option>
-                                    <option value="11:00">11:00 AM</option>
-                                    <option value="11:30">11:30 AM</option>
-                                    <option value="12:00">12:00 PM</option>
-                                    <option value="12:30">12:30 PM</option>
-                                    <option value="13:00">01:00 PM</option>
-                                    <option value="13:30">01:30 PM</option>
-                                    <option value="14:00">02:00 PM</option>
-                                    <option value="14:30">02:30 PM</option>
-                                    <option value="15:00">03:00 PM</option>
-                                    <option value="15:30">03:30 PM</option>
-                                    <option value="16:00">04:00 PM</option>
+                                    {availableTimeOptions.length === 0 ? (
+                                        <option value="">No times available today</option>
+                                    ) : (
+                                        availableTimeOptions.map(time => {
+                                            const [hour, minute] = time.split(':');
+                                            const hour12 = parseInt(hour) > 12 ? parseInt(hour) - 12 : parseInt(hour) === 0 ? 12 : parseInt(hour);
+                                            const amPm = parseInt(hour) >= 12 ? 'PM' : 'AM';
+                                            return (
+                                                <option key={time} value={time}>
+                                                    {hour12}:{minute} {amPm}
+                                                </option>
+                                            );
+                                        })
+                                    )}
                                 </select>
                             </div>
 
@@ -257,33 +322,25 @@ export default function DashboardPage(){
                                         Room Type
                                     </label>
                                     <div className="ml-2 flex flex-wrap gap-2">
-                                        {['Classroom', 'Project Room', 'Study Room', 'Lab'].map((typeOfRooms) => {
+                                        {['Classroom', 'Lab', 'Project Room'].map((typeOfRooms) => {
                                             const isSelected = roomType.includes(typeOfRooms);
-                                            const isDisabled = typeOfRooms === 'Lab' || typeOfRooms === 'Study Room';
                                             return (
                                                 <button
                                                     key={typeOfRooms}
                                                     type="button"
                                                     onClick={() => {
-                                                        if (isDisabled) return;
                                                         if (isSelected) {
                                                             setRoomType(roomType.filter(e => e !== typeOfRooms));
                                                         } else {
                                                             setRoomType([...roomType, typeOfRooms]);
                                                         }
                                                     }}
-                                                    disabled={isDisabled}
-                                                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition ${isDisabled
-                                                            ? 'cursor-not-allowed opacity-60'
-                                                            : isSelected
-                                                                ? 'bg-blue-600 text-white'
-                                                                : 'hover:opacity-80'
+                                                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition ${
+                                                        isSelected
+                                                            ? 'bg-blue-600 text-white'
+                                                            : 'hover:opacity-80'
                                                         }`}
-                                                    style={isDisabled ? {
-                                                        backgroundColor: 'var(--color-bg-muted)',
-                                                        color: 'var(--color-text-muted)',
-                                                        border: '1px solid var(--color-border)'
-                                                    } : isSelected ? {} : {
+                                                    style={isSelected ? {} : {
                                                         backgroundColor: 'var(--color-bg-muted)',
                                                         color: 'var(--color-text)',
                                                         border: '1px solid var(--color-border)'
@@ -312,89 +369,6 @@ export default function DashboardPage(){
                                                 }`}
                                         />
                                     </button>
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
-                                        Equipment Needed
-                                    </label>
-                                    <div className="ml-2 flex flex-wrap gap-2">
-                                        {['PC Computer', 'Mac', 'Projector', 'Whiteboard', 'Dual Monitors', 'Wide-screen Monitor'].map((item) => {
-                                            const isSelected = equipment.includes(item);
-                                            const isDisabled = item === 'Dual Monitors' || item === 'Wide-screen Monitor';
-                                            return (
-                                                <button
-                                                    key={item}
-                                                    type="button"
-                                                    onClick={() => {
-                                                        if (isDisabled) return;
-                                                        if (isSelected) {
-                                                            setEquipment(equipment.filter(e => e !== item));
-                                                        } else {
-                                                            setEquipment([...equipment, item]);
-                                                        }
-                                                    }}
-                                                    disabled={isDisabled}
-                                                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition ${isDisabled
-                                                            ? 'cursor-not-allowed opacity-60'
-                                                            : isSelected
-                                                                ? 'bg-blue-600 text-white'
-                                                                : 'hover:opacity-80'
-                                                        }`}
-                                                    style={isDisabled ? {
-                                                        backgroundColor: 'var(--color-bg-muted)',
-                                                        color: 'var(--color-text-muted)',
-                                                        border: '1px solid var(--color-border)'
-                                                    } : isSelected ? {} : {
-                                                        backgroundColor: 'var(--color-bg-muted)',
-                                                        color: 'var(--color-text)',
-                                                        border: '1px solid var(--color-border)'
-                                                    }}
-                                                >
-                                                    {item}
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
-                                        Campus
-                                    </label>
-                                    <select
-                                        value={campus}
-                                        onChange={(e) => setCampus(e.target.value)}
-                                        className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2"
-                                        style={{
-                                            backgroundColor: 'var(--color-bg-muted)',
-                                            color: 'var(--color-text)',
-                                            border: '1px solid var(--color-border)'
-                                        }}
-                                    >
-                                        <option value="it-campus">IT Campus</option>
-                                        <option value="waterfront" disabled>Waterfront Campus</option>
-                                        <option value="ivany" disabled>Ivany Campus</option>
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
-                                        Building
-                                    </label>
-                                    <select
-                                        value={building}
-                                        onChange={(e) => setBuilding(e.target.value)}
-                                        className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2"
-                                        style={{
-                                            backgroundColor: 'var(--color-bg-muted)',
-                                            color: 'var(--color-text)',
-                                            border: '1px solid var(--color-border)'
-                                        }}
-                                    >
-                                        <option value="itc">IT Campus - Main Building</option>
-                                        <option value="annex" disabled>IT Campus - Annex</option>
-                                    </select>
                                 </div>
 
                                 <div>
