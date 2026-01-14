@@ -188,6 +188,11 @@ export default function DashboardPage(){
         });
     };
 
+    const handleSeeOnMapClick = (booking: Booking) => {
+        const roomNumber = booking.room.room_number;
+        router.push(`/locate-room?room=${encodeURIComponent(roomNumber)}`);
+    }
+
     const handleInviteClick = (booking: Booking) => {
         const bookingDate = new Date(booking.start_time);
         const formattedDate = bookingDate.toISOString().split('T')[0];
@@ -572,6 +577,7 @@ export default function DashboardPage(){
                                                     {/* Action Buttons */}
                                                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }} className="mb-2">
                                                         <button
+                                                        onClick={() => handleSeeOnMapClick(booking)}
                                                             className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
                                                             style={{
                                                                 backgroundColor: 'var(--color-bg-muted)',
@@ -719,6 +725,7 @@ export default function DashboardPage(){
                                                     {/* Action Buttons */}
                                                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }} className="mb-2">
                                                         <button
+                                                            onClick={() => handleSeeOnMapClick(booking)}
                                                             className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
                                                             style={{
                                                                 backgroundColor: 'var(--color-bg-muted)',
