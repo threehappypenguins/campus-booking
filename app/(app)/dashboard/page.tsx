@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal, MapPin, PaperPlaneTilt, UserPlus, Users, Check, Book, MapTrifold, Star, Desktop } from 'phosphor-react';
 import { ActionTile } from '../components/ActionTile';
+import InviteModal from '../components/InviteFriendModal';
+//import type { BookingDetails } from '@/lib/inviteFriend';
 
 interface Room {
     room_number: string;
@@ -41,6 +43,11 @@ export default function DashboardPage(){
     const [building, setBuilding] = useState<string>('itc');
     const [wing, setWing] = useState<string>('D-Wing');
     const [floor, setFloor] = useState<string>('');
+
+// Invite Modal State
+    const [showInviteModal, setShowInviteModal] = useState(false);
+    //const [selectedBooking, setSelectedBooking] = useState<BookingDetails | null>(null);
+    const [selectedBooking, setSelectedBooking] = useState<any | null>(null);
 
     const handleSearch = (): void => {
         const [hours, minutes] = searchTime.split(':').map(Number);
@@ -123,6 +130,22 @@ export default function DashboardPage(){
             minute: '2-digit',
             hour12: true
         });
+    };
+
+    const handleInviteClick = (booking: Booking) => {
+        const bookingDate = new Date(booking.start_time);
+        const formattedDate = bookingDate.toISOString().split('T')[0];
+        
+        setSelectedBooking({
+            roomId: booking.room.room_number,
+            roomNumber: booking.room.room_number,
+            date: formattedDate,
+            startTime: formatTime(booking.start_time),
+            endTime: formatTime(booking.end_time),
+            wing: 'D-Wing', // You might want to get this from the booking data
+            floor: booking.room.floor || 1
+        });
+        setShowInviteModal(true);
     };
 
     return (
@@ -586,6 +609,7 @@ export default function DashboardPage(){
                                                             See on Map
                                                         </button>
                                                         <button
+                                                        onClick={() => handleInviteClick(booking)}
                                                             className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
                                                             style={{
                                                                 backgroundColor: 'var(--color-bg-muted)',
@@ -732,6 +756,7 @@ export default function DashboardPage(){
                                                             See on Map
                                                         </button>
                                                         <button
+                                                            onClick={() => handleInviteClick(booking)}
                                                             className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
                                                             style={{
                                                                 backgroundColor: 'var(--color-bg-muted)',
@@ -822,7 +847,14 @@ export default function DashboardPage(){
                     />
                 </div>
             </div>
-
+            {/* Invite Modal */}
+            {selectedBooking && (
+                <InviteModal
+                    isOpen={showInviteModal}
+                    onClose={() => setShowInviteModal(false)}
+                    booking={selectedBooking}
+                />
+            )}
         </div>
     );
 }
