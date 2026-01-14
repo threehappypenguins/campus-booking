@@ -12,12 +12,67 @@ const WINGS = ['A-Wing', 'B-Wing', 'C-Wing', 'D-Wing'] as const;
 const AVAILABLE_WINGS = ['D-Wing'] as const;
 const FLOORS = ['Level 1', 'Level 2', 'Level 3'] as const;
 
+// Duration options
+const DURATION_OPTIONS = [
+  { value: '0.5', label: '30 minutes' },
+  { value: '1', label: '1 hour' },
+  { value: '1.5', label: '1.5 hours' },
+  { value: '2', label: '2 hours' },
+  { value: '2.5', label: '2.5 hours' },
+  { value: '3', label: '3 hours' },
+];
+
+// Helper function to check if a date is in the past
+const isPastDate = (dateStr: string): boolean => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  
+  const [year, month, day] = dateStr.split('-').map(Number);
+  const checkDate = new Date(year, month - 1, day);
+  checkDate.setHours(0, 0, 0, 0);
+  
+  return checkDate < today;
+};
+
+// Helper function to check if time is in the past for today
+const isPastTime = (dateStr: string, timeStr: string): boolean => {
+  const today = new Date().toISOString().split('T')[0];
+  
+  if (dateStr !== today) {
+    return false; // Future dates are never in the past
+  }
+  
+  const now = new Date();
+  const [hour, minute] = timeStr.split(':').map(Number);
+  const currentHour = now.getHours();
+  const currentMinute = now.getMinutes();
+  
+  if (hour < currentHour) return true;
+  if (hour === currentHour && minute <= currentMinute) return true;
+  
+  return false;
+};
+
 // Generate time options from 8:00 AM to 4:00 PM in 30-minute increments
-const generateTimeOptions = (): string[] => {
+const generateTimeOptions = (date?: string): string[] => {
   const options: string[] = [];
+  const today = new Date().toISOString().split('T')[0];
+  const isToday = date === today;
+  
+  const now = new Date();
+  const currentHour = now.getHours();
+  const currentMinute = now.getMinutes();
+  
   for (let hour = 8; hour <= 16; hour++) {
     for (let minute = 0; minute < 60; minute += 30) {
       if (hour === 16 && minute > 0) break;
+      
+      // Skip past times if today
+      if (isToday) {
+        if (hour < currentHour || (hour === currentHour && minute <= currentMinute)) {
+          continue;
+        }
+      }
       
       const hour12 = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
       const amPm = hour >= 12 ? 'PM' : 'AM';
@@ -27,8 +82,6 @@ const generateTimeOptions = (): string[] => {
   }
   return options;
 };
-
-const TIME_OPTIONS = generateTimeOptions();
 
 // Convert 12-hour format string (e.g., "8:00 AM") to 24-hour format (HH:mm)
 const convertTo24Hour = (time12: string): string => {
@@ -82,10 +135,7 @@ function InteractiveMapPageContent() {
     const urlStartTime = searchParams.get('startTime');
     return urlStartTime ? convertTo12Hour(urlStartTime) : '';
   });
-  const [endTime, setEndTime] = useState<string>(() => {
-    const urlEndTime = searchParams.get('endTime');
-    return urlEndTime ? convertTo12Hour(urlEndTime) : '';
-  });
+  const [duration, setDuration] = useState<string>('0.5');
   
   const [svgContent, setSvgContent] = useState<string>('');
   const [loading, setLoading] = useState(false);
@@ -109,6 +159,37 @@ function InteractiveMapPageContent() {
   // Get today's date in YYYY-MM-DD format for min date
   const today = new Date().toISOString().split('T')[0];
 
+  // Calculate end time based on start time and duration
+  const calculateEndTime = (start: string, durationHours: number): string => {
+    if (!start) return '';
+    
+    const start24 = convertTo24Hour(start);
+    const [hours, mins] = start24.split(':').map(Number);
+    const totalMinutes = hours * 60 + mins + (durationHours * 60);
+    const endHours = Math.floor(totalMinutes / 60);
+    const endMins = totalMinutes % 60;
+    
+    return `${String(endHours).padStart(2, '0')}:${String(endMins).padStart(2, '0')}`;
+  };
+
+  // Generate available time options based on selected date
+  const availableTimeOptions = useMemo(() => {
+    if (!date) return [];
+    return generateTimeOptions(date);
+  }, [date]);
+
+  // When date changes, set start time to earliest available
+  useEffect(() => {
+    if (date && availableTimeOptions.length > 0) {
+      // Only auto-set if start time is empty or if it's now invalid
+      if (!startTime || !availableTimeOptions.includes(startTime)) {
+        setStartTime(availableTimeOptions[0]);
+      }
+    } else if (!date) {
+      setStartTime('');
+    }
+  }, [date, availableTimeOptions]);
+
   // Update URL when state changes
   useEffect(() => {
     const params = new URLSearchParams();
@@ -126,11 +207,6 @@ function InteractiveMapPageContent() {
       const startTime24 = convertTo24Hour(startTime);
       params.set('startTime', startTime24);
     }
-    if (endTime) {
-      // Convert 12-hour format to 24-hour for URL
-      const endTime24 = convertTo24Hour(endTime);
-      params.set('endTime', endTime24);
-    }
     
     const newUrl = params.toString() 
       ? `${window.location.pathname}?${params.toString()}`
@@ -142,7 +218,7 @@ function InteractiveMapPageContent() {
       // Use replace to avoid adding to browser history for every change
       router.replace(newUrl, { scroll: false });
     }
-  }, [wing, floor, date, startTime, endTime, router]);
+  }, [wing, floor, date, startTime, router]);
 
 
   // Get floor number from floor string
@@ -204,21 +280,30 @@ function InteractiveMapPageContent() {
       return;
     }
 
+    // Validate that date is not in the past
+    if (isPastDate(date)) {
+      setError('Cannot search for past dates. Please select today or a future date.');
+      setClassroomStatuses({});
+      return;
+    }
+
+    const startTime24 = convertTo24Hour(startTime);
+    
+    // Validate that time is not in the past
+    if (isPastTime(date, startTime24)) {
+      setError('Cannot search for times in the past. Please select a future time.');
+      setClassroomStatuses({});
+      return;
+    }
+
+    // Clear error if validation passes
+    setError(null);
+
     const floorNum = getFloorNumber(floor);
     if (!floorNum) return;
 
     const classrooms = getClassroomsForFloor(floorNum);
-    const startTime24 = convertTo24Hour(startTime);
-    const endTime24 = endTime ? convertTo24Hour(endTime) : null;
-    
-    // If no end time, use 30-minute block
-    const effectiveEndTime = endTime24 || (() => {
-      const [hours, mins] = startTime24.split(':').map(Number);
-      const totalMinutes = hours * 60 + mins + 30;
-      const newHours = Math.floor(totalMinutes / 60);
-      const newMins = totalMinutes % 60;
-      return `${String(newHours).padStart(2, '0')}:${String(newMins).padStart(2, '0')}`;
-    })();
+    const endTime24 = calculateEndTime(startTime, parseFloat(duration));
 
     const checkAvailability = async () => {
       const statuses: Record<string, ClassroomStatus> = {};
@@ -227,14 +312,14 @@ function InteractiveMapPageContent() {
         // Check if there's a class in progress
         const scheduledClasses = getScheduledClassesForDate(roomId, date);
         const hasClassInProgress = scheduledClasses.some(cls => 
-          timeOverlaps(startTime24, effectiveEndTime, cls.start, cls.end)
+          timeOverlaps(startTime24, endTime24, cls.start, cls.end)
         );
 
         if (hasClassInProgress) {
           statuses[roomId.toLowerCase()] = 'in-progress';
         } else {
           // Check if the time slot is available
-          const isAvailable = await isTimeSlotAvailable(roomId, date, startTime24, effectiveEndTime);
+          const isAvailable = await isTimeSlotAvailable(roomId, date, startTime24, endTime24);
           if (isAvailable) {
             statuses[roomId.toLowerCase()] = 'available';
           }
@@ -245,7 +330,7 @@ function InteractiveMapPageContent() {
     };
 
     checkAvailability();
-  }, [floor, date, startTime, endTime, svgContent]);
+  }, [floor, date, startTime, duration, svgContent]);
 
   // Add wheel event listener with passive: false to allow preventDefault
   useEffect(() => {
@@ -280,31 +365,6 @@ function InteractiveMapPageContent() {
           hover: 'rgba(239, 68, 68, 0.6)'
         };
     }
-  };
-
-  // Helper function to apply styles to a single classroom (without event listeners)
-  const applyBasicStylesToClassroom = (id: string, status: ClassroomStatus) => {
-    const classroom = document.getElementById(id);
-    if (!classroom) return false;
-
-    const color = getClassroomColor(status);
-    
-    // Apply styles
-    classroom.style.fill = color.fill;
-    classroom.style.stroke = color.stroke;
-    classroom.style.strokeWidth = '0.5';
-    classroom.style.transition = 'fill 0.2s ease';
-    classroom.dataset.status = status;
-    
-    if (status === 'available') {
-      classroom.style.cursor = 'pointer';
-      classroom.style.pointerEvents = 'auto';
-    } else {
-      classroom.style.cursor = 'not-allowed';
-      classroom.style.pointerEvents = 'none';
-    }
-    
-    return true;
   };
 
   // Memoize the SVG HTML object to prevent re-renders when state changes
@@ -378,8 +438,8 @@ function InteractiveMapPageContent() {
               params.set('startTime', startTime24);
             }
             
-            if (endTime) {
-              const endTime24 = convertTo24Hour(endTime);
+            const endTime24 = calculateEndTime(startTime, parseFloat(duration));
+            if (endTime24) {
               params.set('endTime', endTime24);
             }
             
@@ -538,75 +598,6 @@ function InteractiveMapPageContent() {
     setIsDragging(false);
   };
 
-  // Calculate time difference in minutes between two times (12-hour format)
-  const calculateTimeDifference = (time1: string, time2: string): number => {
-    if (!time1 || !time2) return 0;
-    
-    const time1_24 = convertTo24Hour(time1);
-    const time2_24 = convertTo24Hour(time2);
-    
-    const [hours1, mins1] = time1_24.split(':').map(Number);
-    const [hours2, mins2] = time2_24.split(':').map(Number);
-    
-    const totalMinutes1 = hours1 * 60 + mins1;
-    const totalMinutes2 = hours2 * 60 + mins2;
-    
-    return totalMinutes2 - totalMinutes1;
-  };
-
-  // Add minutes to a time string (12-hour format)
-  const addMinutes = (time12: string, minutes: number): string => {
-    if (!time12) return '';
-    
-    const time24 = convertTo24Hour(time12);
-    const [hours, mins] = time24.split(':').map(Number);
-    const totalMinutes = hours * 60 + mins + minutes;
-    const newHours = Math.floor(totalMinutes / 60);
-    const newMins = totalMinutes % 60;
-    const newTime24 = `${String(newHours).padStart(2, '0')}:${String(newMins).padStart(2, '0')}`;
-    
-    // Convert back to 12-hour format
-    return convertTo12Hour(newTime24);
-  };
-
-  // Add 30 minutes to a time string (12-hour format)
-  const add30Minutes = (time12: string): string => {
-    return addMinutes(time12, 30);
-  };
-
-  const [endTimeManuallySet, setEndTimeManuallySet] = useState(false);
-
-  const handleStartTimeChange = (value: string) => {
-    const previousStartTime = startTime;
-    setStartTime(value);
-    
-    if (value) {
-      // If there was a previous start time and end time, preserve the duration
-      if (previousStartTime && endTime) {
-        const duration = calculateTimeDifference(previousStartTime, endTime);
-        if (duration > 0) {
-          // Preserve the duration by adding it to the new start time
-          const newEndTime = addMinutes(value, duration);
-          setEndTime(newEndTime);
-          setEndTimeManuallySet(true); // Preserve manual setting status
-        } else {
-          // If duration was invalid, just add 30 minutes
-          const newEndTime = add30Minutes(value);
-          setEndTime(newEndTime);
-          setEndTimeManuallySet(false);
-        }
-      } else {
-        // No previous end time or start time, just add 30 minutes
-        const newEndTime = add30Minutes(value);
-        setEndTime(newEndTime);
-        setEndTimeManuallySet(false);
-      }
-    } else {
-      setEndTime('');
-      setEndTimeManuallySet(false);
-    }
-  };
-
   // Check if a date is a weekend
   const isWeekend = (dateStr: string): boolean => {
     const [year, month, day] = dateStr.split('-').map(Number);
@@ -615,42 +606,16 @@ function InteractiveMapPageContent() {
     return dayOfWeek === 0 || dayOfWeek === 6;
   };
 
-  // Filter end time options to only show times after start time
-  const filteredEndTimeOptions = useMemo(() => {
-    if (!startTime) return TIME_OPTIONS;
-    
-    const startTime24 = convertTo24Hour(startTime);
-    return TIME_OPTIONS.filter(time => {
-      const time24 = convertTo24Hour(time);
-      return time24 > startTime24;
-    });
-  }, [startTime]);
-
-  // Validate that end time is after start time
+  // Auto-hide menu when duration is selected
   useEffect(() => {
-    if (startTime && endTime) {
-      const startTime24 = convertTo24Hour(startTime);
-      const endTime24 = convertTo24Hour(endTime);
-      if (endTime24 <= startTime24) {
-        setError('Start time must be before end time');
-      } else {
-        // Clear the error when times are valid
-        setError(null);
-      }
-    }
-  }, [startTime, endTime]);
-
-  // Auto-hide menu when endTime is manually selected (not auto-calculated)
-  // But allow manual override after that
-  useEffect(() => {
-    if (endTime && endTimeManuallySet && showMenu === null) {
+    if (startTime && showMenu === null) {
       setShowMenu(false);
     }
-  }, [endTime, endTimeManuallySet]);
+  }, [startTime]);
 
   // Determine if menu should be shown on mobile
-  // Manual toggle takes precedence, otherwise auto-hide if endTime is manually set, otherwise show
-  const shouldShowMenu = showMenu !== null ? showMenu : (endTime && endTimeManuallySet ? false : true);
+  // Manual toggle takes precedence, otherwise auto-hide if startTime is set, otherwise show
+  const shouldShowMenu = showMenu !== null ? showMenu : (startTime ? false : true);
 
   return (
     <>
@@ -748,7 +713,7 @@ function InteractiveMapPageContent() {
                       setFloor('');
                       setDate('');
                       setStartTime('');
-                      setEndTime('');
+                      setDuration('0.5');
                     }
                   }}
                   className="w-full px-4 py-2 rounded-lg border transition"
@@ -793,7 +758,7 @@ function InteractiveMapPageContent() {
                       setFloor(e.target.value);
                       setDate('');
                       setStartTime('');
-                      setEndTime('');
+                      setDuration('0.5');
                     }}
                     className="w-full px-4 py-2 rounded-lg border transition"
                     style={{
@@ -832,7 +797,10 @@ function InteractiveMapPageContent() {
                       const selectedDate = e.target.value;
                       if (selectedDate && isWeekend(selectedDate)) {
                         setDate('');
-                        setError('The building is closed on weekends. Please select a weekday.');
+                        setError('The building is closed on weekends (Saturday and Sunday). Please select a weekday.');
+                      } else if (selectedDate && isPastDate(selectedDate)) {
+                        setDate('');
+                        setError('Cannot search for past dates. Please select today or a future date.');
                       } else {
                         setDate(selectedDate);
                         setError(null);
@@ -848,8 +816,8 @@ function InteractiveMapPageContent() {
                 </div>
               )}
 
-              {/* Start Time Dropdown - Only show if floor is selected */}
-              {floor && (
+              {/* Start Time Dropdown - Only show if date is selected */}
+              {floor && date && (
                 <div>
                   <label
                     htmlFor="startTime"
@@ -862,9 +830,8 @@ function InteractiveMapPageContent() {
                   <select
                     id="startTime"
                     value={startTime}
-                    onChange={(e) => handleStartTimeChange(e.target.value)}
-                    disabled={!date}
-                    className="w-full px-4 py-2 rounded-lg border transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    onChange={(e) => setStartTime(e.target.value)}
+                    className="w-full px-4 py-2 rounded-lg border transition"
                     style={{
                       backgroundColor: 'var(--color-bg)',
                       borderColor: 'var(--color-border)',
@@ -872,7 +839,7 @@ function InteractiveMapPageContent() {
                     }}
                   >
                     <option value="">Select start time</option>
-                    {TIME_OPTIONS.map((time) => (
+                    {availableTimeOptions.map((time) => (
                       <option key={time} value={time}>
                         {time}
                       </option>
@@ -881,46 +848,31 @@ function InteractiveMapPageContent() {
                 </div>
               )}
 
-              {/* End Time Dropdown - Only show if floor is selected */}
-              {floor && (
+              {/* Duration Dropdown - Only show if start time is selected */}
+              {floor && date && startTime && (
                 <div>
                   <label
-                    htmlFor="endTime"
+                    htmlFor="duration"
                     className="block text-sm font-semibold mb-2"
                     style={{ color: 'var(--color-text)' }}
                   >
                     <Clock size={16} className="inline mr-1" />
-                    End Time (Optional)
+                    Duration
                   </label>
                   <select
-                    id="endTime"
-                    value={endTime}
-                    onChange={(e) => {
-                      const selectedEndTime = e.target.value;
-                      // Validate: end time must be after start time
-                      if (selectedEndTime && startTime) {
-                        const startTime24 = convertTo24Hour(startTime);
-                        const endTime24 = convertTo24Hour(selectedEndTime);
-                        if (endTime24 <= startTime24) {
-                          // Invalid selection, don't update
-                          return;
-                        }
-                      }
-                      setEndTime(selectedEndTime);
-                      setEndTimeManuallySet(!!selectedEndTime); // Mark as manually set if a value is selected
-                    }}
-                    disabled={!date}
-                    className="w-full px-4 py-2 rounded-lg border transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    id="duration"
+                    value={duration}
+                    onChange={(e) => setDuration(e.target.value)}
+                    className="w-full px-4 py-2 rounded-lg border transition"
                     style={{
                       backgroundColor: 'var(--color-bg)',
                       borderColor: 'var(--color-border)',
                       color: 'var(--color-text)',
                     }}
                   >
-                    <option value="">Select end time</option>
-                    {filteredEndTimeOptions.map((time) => (
-                      <option key={time} value={time}>
-                        {time}
+                    {DURATION_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
                       </option>
                     ))}
                   </select>
