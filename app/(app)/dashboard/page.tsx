@@ -68,7 +68,7 @@ export default function DashboardPage(){
             equipment: equipment.join(','),    // array -> comma-separated
         });
 
-        router.push(`/available?${params.toString()}`);
+        router.push(`/search?${params.toString()}`);
     };
 
     const [activeBookings, setActiveBookings] = useState<Booking[]>([]);
@@ -129,21 +129,21 @@ export default function DashboardPage(){
         <div style={{ backgroundColor: 'var(--color-bg-muted)', margin: -1 }}>
             {/* Header Section */}
             <div
-                className="p-6"
+                className="p-6 md:px-8 lg:px-20 xl:px-32"
                 style={{
                     backgroundColor: 'var(--color-primary-dark)'
                 }}
             >
-                <div className="mx-auto max-w-[1074px]">
+                <div className="mx-auto max-w-6xl">
                     <h1 className="text-2xl font-bold text-white">Welcome back, Alex!</h1>
                     <p className="text-white mt-1">Find your perfect space</p>
 
                     {/* Search Card */}
                     <div
-                        className="mt-6 p-4 rounded-2xl"
+                        className="mt-6 p-4 rounded-xl shadow-lg"
                         style={{
                             backgroundColor: 'var(--color-bg)',
-                            boxShadow: '0 10px 25px rgba(0, 0, 0, 0.2)'
+                            border: '1px solid var(--color-border)'
                         }}
                     >
                         <div className="flex items-center gap-2 mb-4">
@@ -419,9 +419,13 @@ export default function DashboardPage(){
                         )}
                         <button
                             onClick={handleSearch}
-                            className="w-full mt-4 py-3 rounded-xl font-bold text-base text-white transition-all"
-                            style={{ backgroundColor: 'var(--color-primary)' }}
+                            className="w-full py-3 rounded-lg font-semibold transition flex items-center justify-center gap-2 mt-3"
+                            style={{
+                                backgroundColor: 'var(--color-primary)',
+                                color: 'white',
+                            }}
                         >
+                            <MagnifyingGlass size={20} weight="bold" />
                             Search Available Spaces
                         </button>
                     </div>
@@ -429,8 +433,8 @@ export default function DashboardPage(){
             </div>
 
             {/* Your Bookings Section */}
-            <div className="p-4">
-                <div className="mx-auto max-w-[1074px]">
+            <div className="p-4 md:px-8 lg:px-20 xl:px-32">
+                <div className="mx-auto max-w-6xl">
                     <div className="flex items-center justify-between mb-4">
                         <h2 className="text-xl font-bold" style={{ color: 'var(--color-text)' }}>
                             Your Bookings
@@ -473,7 +477,7 @@ export default function DashboardPage(){
                                         return (
                                             <div
                                                 key={booking.id}
-                                                className="rounded-2xl shadow-md overflow-hidden flex-shrink-0 w-full md:w-[350px]"
+                                                className="rounded-2xl shadow-md overflow-hidden flex-1 min-w-[340px] max-w-full"
                                                 style={{
                                                     backgroundColor: 'var(--color-bg)'
                                                 }}
@@ -620,7 +624,7 @@ export default function DashboardPage(){
                                         return (
                                             <div
                                                 key={booking.id}
-                                                className="rounded-2xl shadow-md overflow-hidden flex-shrink-0 w-full md:w-[350px]"
+                                                className="rounded-2xl shadow-md overflow-hidden flex-1 min-w-[340px] max-w-full"
                                                 style={{
                                                     backgroundColor: 'var(--color-bg)'
                                                 }}
@@ -779,8 +783,8 @@ export default function DashboardPage(){
             </div>
 
             {/* Quick Actions Grid */}
-            <div className="p-4">
-                <div className="mx-auto max-w-[1074px]" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <div className="p-4 md:px-8 lg:px-20 xl:px-32">
+                <div className="mx-auto max-w-6xl" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                     {/* Campus Map */}
                     <ActionTile
                         label="Map Search"
