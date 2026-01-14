@@ -6,7 +6,14 @@ import { TimeSlot } from '@/lib/types';
 
 interface AvailableClassroom {
   room: string;
+  category: string;
   availableSlots: TimeSlot[];
+}
+
+interface GroupedResults {
+  classrooms: AvailableClassroom[];
+  labs: AvailableClassroom[];
+  projectRooms: AvailableClassroom[];
 }
 
 const WINGS = ['A-Wing', 'B-Wing', 'C-Wing', 'D-Wing'] as const;
@@ -37,7 +44,7 @@ export default function AvailablePage() {
   const [startTime, setStartTime] = useState<string>('');
   const [endTime, setEndTime] = useState<string>('');
   const [loading, setLoading] = useState(false);
-  const [results, setResults] = useState<AvailableClassroom[] | null>(null);
+  const [results, setResults] = useState<GroupedResults | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Get today's date in YYYY-MM-DD format for min date
@@ -120,7 +127,14 @@ export default function AvailablePage() {
         throw new Error(data.message || 'Failed to fetch available classrooms');
       }
 
-      setResults(data.data);
+      // Group results by category
+      const grouped: GroupedResults = {
+        classrooms: data.data.filter((room: AvailableClassroom) => room.category === 'classroom'),
+        labs: data.data.filter((room: AvailableClassroom) => room.category === 'lab'),
+        projectRooms: data.data.filter((room: AvailableClassroom) => room.category === 'study_space'),
+      };
+
+      setResults(grouped);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
       setResults(null);
@@ -146,16 +160,70 @@ export default function AvailablePage() {
     return `${slot.start} - ${slot.end}`;
   };
 
+  const renderRoomCards = (rooms: AvailableClassroom[]) => {
+    if (rooms.length === 0) return null;
+
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {rooms.map((classroom) => (
+          <div
+            key={classroom.room}
+            className="p-6 rounded-xl shadow-md"
+            style={{
+              backgroundColor: 'var(--color-bg)',
+              border: '1px solid var(--color-border)',
+            }}
+          >
+            <h3
+              className="text-xl font-bold mb-4"
+              style={{ color: 'var(--color-primary)' }}
+            >
+              {classroom.room}
+            </h3>
+            <div className="space-y-2">
+              <p
+                className="text-sm font-semibold mb-2"
+                style={{ color: 'var(--color-text-muted)' }}
+              >
+                Available Time Slots:
+              </p>
+              {classroom.availableSlots.map((slot, index) => (
+                <div
+                  key={index}
+                  className="px-3 py-2 rounded-lg"
+                  style={{
+                    backgroundColor: 'var(--color-bg-muted)',
+                  }}
+                >
+                  <span
+                    className="text-sm font-mono"
+                    style={{ color: 'var(--color-text)' }}
+                  >
+                    {formatTimeSlot(slot)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const totalCount = results 
+    ? results.classrooms.length + results.labs.length + results.projectRooms.length 
+    : 0;
+
   return (
     <div className="p-4 md:p-8" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl md:text-4xl font-bold mb-2" style={{ color: 'var(--color-primary)' }}>
-            Find Available Classrooms
+            Find Available Rooms
           </h1>
           <p className="text-base text-gray-600" style={{ color: 'var(--color-text-muted)' }}>
-            Search for classrooms that are available at your desired time
+            Search for classrooms, labs, and project rooms that are available at your desired time
           </p>
         </div>
 
@@ -196,7 +264,7 @@ export default function AvailablePage() {
                     value={w}
                     disabled={!AVAILABLE_WINGS.includes(w as typeof AVAILABLE_WINGS[number])}
                   >
-                    {w}
+                    {w} {!AVAILABLE_WINGS.includes(w as typeof AVAILABLE_WINGS[number])}
                   </option>
                 ))}
               </select>
@@ -216,6 +284,7 @@ export default function AvailablePage() {
                 type="date"
                 id="date"
                 value={date}
+                min={today}
                 onChange={(e) => {
                   const selectedDate = e.target.value;
                   if (selectedDate && isWeekend(selectedDate)) {
@@ -294,38 +363,38 @@ export default function AvailablePage() {
                 ))}
               </select>
             </div>
+          </div>
 
-            {/* Search Button */}
-            <div className="flex items-end">
-              <button
-                onClick={handleSearch}
-                disabled={loading || !date || !wing}
-                className="w-full py-2 px-4 rounded-lg font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                style={{
-                  backgroundColor: 'var(--color-primary)',
-                  color: 'white',
-                }}
-                onMouseEnter={(e) => {
-                  if (!loading && date && wing) {
-                    e.currentTarget.style.opacity = '0.9';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.opacity = '1';
-                }}
-              >
-                <MagnifyingGlass size={20} weight="bold" />
-                {loading ? 'Searching...' : 'Search'}
-              </button>
-            </div>
+          {/* Search Button - Full width on its own row */}
+          <div className="mt-4">
+            <button
+              onClick={handleSearch}
+              disabled={loading || !date || !wing}
+              className="w-full py-2 px-4 rounded-lg font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              style={{
+                backgroundColor: 'var(--color-primary)',
+                color: 'white',
+              }}
+              onMouseEnter={(e) => {
+                if (!loading && date && wing) {
+                  e.currentTarget.style.opacity = '0.9';
+                }
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.opacity = '1';
+              }}
+            >
+              <MagnifyingGlass size={20} weight="bold" />
+              {loading ? 'Searching...' : 'Search'}
+            </button>
           </div>
 
           {/* Info Text */}
           <p className="text-sm mt-4" style={{ color: 'var(--color-text-muted)' }}>
             {startTime && !endTime
-              ? `Showing classrooms available starting at ${startTime} (30-minute duration)`
+              ? `Showing rooms available starting at ${startTime} (30-minute duration)`
               : startTime && endTime
-              ? `Showing classrooms available from ${startTime} to ${endTime}`
+              ? `Showing rooms available from ${startTime} to ${endTime}`
               : 'Showing all available time slots for the selected date'}
           </p>
         </div>
@@ -347,11 +416,11 @@ export default function AvailablePage() {
         {/* Results */}
         {results !== null && (
           <div>
-            <h2 className="text-2xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>
-              Available Classrooms ({results.length})
+            <h2 className="text-2xl font-bold mb-6" style={{ color: 'var(--color-text)' }}>
+              Available Rooms ({totalCount})
             </h2>
 
-            {results.length === 0 ? (
+            {totalCount === 0 ? (
               <div
                 className="p-8 rounded-xl text-center"
                 style={{
@@ -360,52 +429,58 @@ export default function AvailablePage() {
                 }}
               >
                 <p style={{ color: 'var(--color-text-muted)' }}>
-                  No classrooms are available for the selected criteria.
+                  No rooms are available for the selected criteria.
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {results.map((classroom) => (
-                  <div
-                    key={classroom.room}
-                    className="p-6 rounded-xl shadow-md"
-                    style={{
-                      backgroundColor: 'var(--color-bg)',
-                      border: '1px solid var(--color-border)',
-                    }}
-                  >
-                    <h3
-                      className="text-xl font-bold mb-4"
-                      style={{ color: 'var(--color-primary)' }}
+              <div className="space-y-8">
+                {/* Classrooms Section */}
+                {results.classrooms.length > 0 && (
+                  <div>
+                    <h3 
+                      className="text-xl font-bold mb-4 pb-2 border-b"
+                      style={{ 
+                        color: 'var(--color-primary)',
+                        borderColor: 'var(--color-border)',
+                      }}
                     >
-                      {classroom.room}
+                      Classrooms ({results.classrooms.length})
                     </h3>
-                    <div className="space-y-2">
-                      <p
-                        className="text-sm font-semibold mb-2"
-                        style={{ color: 'var(--color-text-muted)' }}
-                      >
-                        Available Time Slots:
-                      </p>
-                      {classroom.availableSlots.map((slot, index) => (
-                        <div
-                          key={index}
-                          className="px-3 py-2 rounded-lg"
-                          style={{
-                            backgroundColor: 'var(--color-bg-muted)',
-                          }}
-                        >
-                          <span
-                            className="text-sm font-mono"
-                            style={{ color: 'var(--color-text)' }}
-                          >
-                            {formatTimeSlot(slot)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+                    {renderRoomCards(results.classrooms)}
                   </div>
-                ))}
+                )}
+
+                {/* Labs Section */}
+                {results.labs.length > 0 && (
+                  <div>
+                    <h3 
+                      className="text-xl font-bold mb-4 pb-2 border-b"
+                      style={{ 
+                        color: 'var(--color-primary)',
+                        borderColor: 'var(--color-border)',
+                      }}
+                    >
+                      Labs ({results.labs.length})
+                    </h3>
+                    {renderRoomCards(results.labs)}
+                  </div>
+                )}
+
+                {/* Project Rooms Section */}
+                {results.projectRooms.length > 0 && (
+                  <div>
+                    <h3 
+                      className="text-xl font-bold mb-4 pb-2 border-b"
+                      style={{ 
+                        color: 'var(--color-primary)',
+                        borderColor: 'var(--color-border)',
+                      }}
+                    >
+                      Project Rooms ({results.projectRooms.length})
+                    </h3>
+                    {renderRoomCards(results.projectRooms)}
+                  </div>
+                )}
               </div>
             )}
           </div>
