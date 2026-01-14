@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal, MapPin, Users, Desktop, ArrowLeft, MapTrifold } from 'phosphor-react';
+import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal, MapPin, Users, Desktop, ArrowLeft, MapTrifold, ProjectorScreen, Wheelchair } from 'phosphor-react';
 
 interface AvailableRoom {
     id: string | number;
@@ -13,16 +13,19 @@ interface AvailableRoom {
     wing: string;
     building: string;
     campus: string;
-    capacity: number;
-    seats_available: number;
+    capacity: number | null;
+    seats_available: number | null;
     room_type: string;
     is_private: boolean;
     equipment: string[];
     available_until: string;
+    isAccessible: boolean;
+    hasProjector: boolean;
 }
 
 interface SearchResponse {
     success: boolean;
+    message?: string;
     data: {
         rooms: AvailableRoom[];
         total: number;
@@ -45,9 +48,9 @@ export default function SearchPage() {
     const [endTime, setEndTime] = useState<string>('09:30');
 
     const [showMoreFilters, setShowMoreFilters] = useState<boolean>(false);
-    const [roomType, setRoomType] = useState<string[]>(['Classroom', 'Project Room']);
+    const [roomType, setRoomType] = useState<string[]>(['Classroom', 'Lab', 'Project Room']);
     const [isPrivate, setIsPrivate] = useState<boolean>(false);
-    const [equipment, setEquipment] = useState<string[]>([]);
+    const [hasProjector, setHasProjector] = useState<boolean>(false);
     const [campus, setCampus] = useState<string>('it-campus');
     const [building, setBuilding] = useState<string>('itc');
     const [wing, setWing] = useState<string>('D-Wing');
@@ -57,6 +60,18 @@ export default function SearchPage() {
     const [results, setResults] = useState<AvailableRoom[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
     const [totalResults, setTotalResults] = useState<number>(0);
+    const [error, setError] = useState<string | null>(null);
+
+    // Get today's date in YYYY-MM-DD format
+    const today = new Date().toISOString().split('T')[0];
+
+    // Check if a date is a weekend (Saturday=6, Sunday=0)
+    const isWeekend = (dateStr: string): boolean => {
+        const [year, month, day] = dateStr.split('-').map(Number);
+        const date = new Date(year, month - 1, day);
+        const dayOfWeek = date.getDay();
+        return dayOfWeek === 0 || dayOfWeek === 6;
+    };
 
     // Initialize state from URL parameters on mount
     useEffect(() => {
@@ -68,176 +83,97 @@ export default function SearchPage() {
         if (params.get('endTime')) setEndTime(params.get('endTime')!);
         if (params.get('roomType')) setRoomType(params.get('roomType')!.split(','));
         if (params.get('isPrivate')) setIsPrivate(params.get('isPrivate') === 'true');
-        if (params.get('equipment')) setEquipment(params.get('equipment')!.split(',').filter(Boolean));
+        if (params.get('hasProjector')) setHasProjector(params.get('hasProjector') === 'true');
         if (params.get('campus')) setCampus(params.get('campus')!);
         if (params.get('building')) setBuilding(params.get('building')!);
         if (params.get('wing')) setWing(params.get('wing')!);
         if (params.get('floor')) setFloor(params.get('floor')!);
+
+        // Check if we should auto-search (has required params)
+        const hasRequiredParams = params.get('date') && params.get('startTime') && params.get('endTime') && params.get('wing');
+        if (hasRequiredParams) {
+            // Trigger search after state is set
+            setTimeout(() => {
+                setHasAutoSearched(true);
+            }, 50);
+        }
     }, []);
 
-    // Sample data for testing
-    const getSampleData = (): AvailableRoom[] => {
-        // Use the selected date, or default to today
-        const selectedDate = searchDate ? new Date(searchDate + 'T00:00:00') : new Date();
-        
-        // Create base time with the selected date and search time
-        const [hours, minutes] = searchTime.split(':').map(Number);
-        const baseTime = new Date(selectedDate);
-        baseTime.setHours(hours, minutes, 0, 0);
-        
-        const availableUntil1 = new Date(baseTime);
-        availableUntil1.setHours(baseTime.getHours() + 3);
-        
-        const availableUntil2 = new Date(baseTime);
-        availableUntil2.setHours(baseTime.getHours() + 5);
-        
-        const availableUntil3 = new Date(baseTime);
-        availableUntil3.setHours(baseTime.getHours() + 2);
-
-        return [
-            {
-                id: 1,
-                room_number: 'D301',
-                floor: 3,
-                wing: 'D-Wing',
-                building: 'IT Campus - Main Building',
-                campus: 'IT Campus',
-                capacity: 30,
-                seats_available: 30,
-                room_type: 'Classroom',
-                is_private: false,
-                equipment: ['PC Computer', 'Projector', 'Whiteboard'],
-                available_until: availableUntil1.toISOString(),
-            },
-            {
-                id: 2,
-                room_number: 'D215',
-                floor: 2,
-                wing: 'D-Wing',
-                building: 'IT Campus - Main Building',
-                campus: 'IT Campus',
-                capacity: 25,
-                seats_available: 25,
-                room_type: 'Classroom',
-                is_private: false,
-                equipment: ['Mac', 'Projector', 'Whiteboard'],
-                available_until: availableUntil2.toISOString(),
-            },
-            {
-                id: 3,
-                room_number: 'D108',
-                floor: 1,
-                wing: 'D-Wing',
-                building: 'IT Campus - Main Building',
-                campus: 'IT Campus',
-                capacity: 8,
-                seats_available: 5,
-                room_type: 'Project Room',
-                is_private: false,
-                equipment: ['Whiteboard', 'PC Computer'],
-                available_until: availableUntil3.toISOString(),
-            },
-            {
-                id: 4,
-                room_number: 'D312',
-                floor: 3,
-                wing: 'D-Wing',
-                building: 'IT Campus - Main Building',
-                campus: 'IT Campus',
-                capacity: 6,
-                seats_available: 6,
-                room_type: 'Project Room',
-                is_private: true,
-                equipment: ['Whiteboard'],
-                available_until: availableUntil1.toISOString(),
-            },
-            {
-                id: 5,
-                room_number: 'D220',
-                floor: 2,
-                wing: 'D-Wing',
-                building: 'IT Campus - Main Building',
-                campus: 'IT Campus',
-                capacity: 40,
-                seats_available: 40,
-                room_type: 'Classroom',
-                is_private: false,
-                equipment: ['PC Computer', 'Projector', 'Whiteboard', 'Mac'],
-                available_until: availableUntil2.toISOString(),
-            },
-            {
-                id: 6,
-                room_number: 'D104',
-                floor: 1,
-                wing: 'D-Wing',
-                building: 'IT Campus - Main Building',
-                campus: 'IT Campus',
-                capacity: 4,
-                seats_available: 4,
-                room_type: 'Study Room',
-                is_private: true,
-                equipment: [],
-                available_until: availableUntil3.toISOString(),
-            },
-        ];
-    };
-
+    // Auto-search when hasAutoSearched flag is set
     useEffect(() => {
-        if (hasAutoSearched) return;
-
-        const params = getUrlParams();
-        const hasSearchParams =
-            params.get('date') ||
-            params.get('startTime') ||
-            params.get('duration') ||
-            params.get('roomType') ||
-            params.get('equipment') ||
-            params.get('floor');
-
-        if (hasSearchParams) {
+        if (hasAutoSearched && searchDate && wing) {
             fetchResults();
-            setHasAutoSearched(true);
         }
     }, [hasAutoSearched]);
 
     const fetchResults = async () => {
+        if (!searchDate) {
+            setError('Please select a date');
+            return;
+        }
+
+        if (!wing) {
+            setError('Please select a wing');
+            return;
+        }
+
+        // Check if selected date/time is in the past
+        const today = new Date().toISOString().split('T')[0];
+        if (searchDate === today && searchTime) {
+            const now = new Date();
+            const [selectedHour, selectedMinute] = searchTime.split(':').map(Number);
+            const currentHour = now.getHours();
+            const currentMinute = now.getMinutes();
+            
+            if (selectedHour < currentHour || (selectedHour === currentHour && selectedMinute <= currentMinute)) {
+                setError('Cannot search for times in the past. Please select a future time.');
+                setResults([]);
+                setTotalResults(0);
+                setLoading(false);
+                return;
+            }
+        }
+
         setLoading(true);
-        
-        // Simulate API delay
-        await new Promise(resolve => setTimeout(resolve, 800));
+        setError(null);
 
         try {
-            // Use sample data instead of API call
-            const sampleRooms = getSampleData();
-            
-            // Filter based on current search criteria
-            let filtered = sampleRooms.filter(room => {
-                if (roomType.length > 0 && !roomType.includes(room.room_type)) {
-                    return false;
-                }
-                
-                if (isPrivate && !room.is_private) {
-                    return false;
-                }
-                
-                if (floor && room.floor.toString() !== floor) {
-                    return false;
-                }
-                
-                if (equipment.length > 0) {
-                    const hasAllEquipment = equipment.every(eq => room.equipment.includes(eq));
-                    if (!hasAllEquipment) {
-                        return false;
-                    }
-                }
-                
-                return true;
+            // Recalculate end time based on start time and duration
+            const [hours, minutes] = searchTime.split(':').map(Number);
+            const durationHours = parseFloat(duration);
+            const endHours = hours + Math.floor(durationHours);
+            const endMinutes = minutes + ((durationHours % 1) * 60);
+
+            const finalEndHours = endHours + Math.floor(endMinutes / 60);
+            const finalEndMinutes = endMinutes % 60;
+
+            const calculatedEndTime = `${String(finalEndHours).padStart(2, '0')}:${String(finalEndMinutes).padStart(2, '0')}`;
+
+            const params = new URLSearchParams({
+                date: searchDate,
+                wing: wing,
+                startTime: searchTime,
+                endTime: calculatedEndTime,
             });
 
-            setResults(filtered);
-            setTotalResults(filtered.length);
+            if (floor) params.append('floor', floor);
+            if (roomType.length > 0) params.append('roomType', roomType.join(','));
+            if (isPrivate) params.append('isPrivate', 'true');
+            if (hasProjector) params.append('hasProjector', 'true');
+
+            const response = await fetch(`/api/search?${params.toString()}`);
+            const data: SearchResponse = await response.json();
+
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || 'Failed to fetch available rooms');
+            }
+
+            setResults(data.data.rooms);
+            setTotalResults(data.data.total);
+            setEndTime(calculatedEndTime); // Update state with calculated end time
         } catch (error) {
             console.error('Error fetching results:', error);
+            setError(error instanceof Error ? error.message : 'An error occurred');
             setResults([]);
             setTotalResults(0);
         } finally {
@@ -245,18 +181,7 @@ export default function SearchPage() {
         }
     };
 
-    const handleSearch = async() => {
-        const [hours, minutes] = searchTime.split(':').map(Number);
-        const durationHours = parseFloat(duration);
-        const endHours = hours + Math.floor(durationHours);
-        const endMinutes = minutes + ((durationHours % 1) * 60);
-
-        const finalEndHours = endHours + Math.floor(endMinutes / 60);
-        const finalEndMinutes = endMinutes % 60;
-
-        const newEndTime = `${String(finalEndHours).padStart(2, '0')}:${String(finalEndMinutes).padStart(2, '0')}`;
-        setEndTime(newEndTime);
-
+    const handleSearch = async () => {
         await fetchResults();
     };
 
@@ -309,7 +234,17 @@ export default function SearchPage() {
                             <input
                                 type="date"
                                 value={searchDate}
-                                onChange={(e) => setSearchDate(e.target.value)}
+                                min={today}
+                                onChange={(e) => {
+                                    const selectedDate = e.target.value;
+                                    if (selectedDate && isWeekend(selectedDate)) {
+                                        setSearchDate('');
+                                        setError('The building is closed on weekends (Saturday and Sunday). Please select a weekday.');
+                                    } else {
+                                        setSearchDate(selectedDate);
+                                        setError(null);
+                                    }
+                                }}
                                 className="flex-1 outline-none text-base py-2 px-3 rounded-lg"
                                 style={{
                                     backgroundColor: 'var(--color-bg-muted)',
@@ -385,33 +320,25 @@ export default function SearchPage() {
                                         Room Type
                                     </label>
                                     <div className="ml-2 flex flex-wrap gap-2">
-                                        {['Classroom', 'Project Room', 'Study Room', 'Lab'].map((typeOfRooms) => {
+                                        {['Classroom', 'Lab', 'Project Room'].map((typeOfRooms) => {
                                             const isSelected = roomType.includes(typeOfRooms);
-                                            const isDisabled = typeOfRooms === 'Lab' || typeOfRooms === 'Study Room';
                                             return (
                                                 <button
                                                     key={typeOfRooms}
                                                     type="button"
                                                     onClick={() => {
-                                                        if (isDisabled) return;
                                                         if (isSelected) {
                                                             setRoomType(roomType.filter(e => e !== typeOfRooms));
                                                         } else {
                                                             setRoomType([...roomType, typeOfRooms]);
                                                         }
                                                     }}
-                                                    disabled={isDisabled}
-                                                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition ${isDisabled
-                                                            ? 'cursor-not-allowed opacity-60'
-                                                            : isSelected
-                                                                ? 'bg-blue-600 text-white'
-                                                                : 'hover:opacity-80'
+                                                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition ${
+                                                        isSelected
+                                                            ? 'bg-blue-600 text-white'
+                                                            : 'hover:opacity-80'
                                                         }`}
-                                                    style={isDisabled ? {
-                                                        backgroundColor: 'var(--color-bg-muted)',
-                                                        color: 'var(--color-text-muted)',
-                                                        border: '1px solid var(--color-border)'
-                                                    } : isSelected ? {} : {
+                                                    style={isSelected ? {} : {
                                                         backgroundColor: 'var(--color-bg-muted)',
                                                         color: 'var(--color-text)',
                                                         border: '1px solid var(--color-border)'
@@ -444,46 +371,19 @@ export default function SearchPage() {
 
                                 <div>
                                     <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
-                                        Equipment Needed
+                                        Projector Required
                                     </label>
-                                    <div className="ml-2 flex flex-wrap gap-2">
-                                        {['PC Computer', 'Mac', 'Projector', 'Whiteboard', 'Dual Monitors', 'Wide-screen Monitor'].map((item) => {
-                                            const isSelected = equipment.includes(item);
-                                            const isDisabled = item === 'Dual Monitors' || item === 'Wide-screen Monitor';
-                                            return (
-                                                <button
-                                                    key={item}
-                                                    type="button"
-                                                    onClick={() => {
-                                                        if (isDisabled) return;
-                                                        if (isSelected) {
-                                                            setEquipment(equipment.filter(e => e !== item));
-                                                        } else {
-                                                            setEquipment([...equipment, item]);
-                                                        }
-                                                    }}
-                                                    disabled={isDisabled}
-                                                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition ${isDisabled
-                                                            ? 'cursor-not-allowed opacity-60'
-                                                            : isSelected
-                                                                ? 'bg-blue-600 text-white'
-                                                                : 'hover:opacity-80'
-                                                        }`}
-                                                    style={isDisabled ? {
-                                                        backgroundColor: 'var(--color-bg-muted)',
-                                                        color: 'var(--color-text-muted)',
-                                                        border: '1px solid var(--color-border)'
-                                                    } : isSelected ? {} : {
-                                                        backgroundColor: 'var(--color-bg-muted)',
-                                                        color: 'var(--color-text)',
-                                                        border: '1px solid var(--color-border)'
-                                                    }}
-                                                >
-                                                    {item}
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setHasProjector(!hasProjector)}
+                                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ml-2 ${hasProjector ? 'bg-blue-600' : 'bg-gray-300'
+                                            }`}
+                                    >
+                                        <span
+                                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${hasProjector ? 'translate-x-6' : 'translate-x-1'
+                                                }`}
+                                        />
+                                    </button>
                                 </div>
 
                                 <div>
@@ -570,18 +470,37 @@ export default function SearchPage() {
                         )}
                         <button
                             onClick={handleSearch}
-                            className="w-full py-3 rounded-lg font-semibold transition flex items-center justify-center gap-2 mt-3"
+                            disabled={loading || !searchDate || !wing}
+                            className="w-full py-3 rounded-lg font-semibold transition flex items-center justify-center gap-2 mt-3 disabled:opacity-50 disabled:cursor-not-allowed"
                             style={{
                                 backgroundColor: 'var(--color-primary)',
                                 color: 'white',
                             }}
                         >
                             <MagnifyingGlass size={20} weight="bold" />
-                            Search Available Spaces
+                            {loading ? 'Searching...' : 'Search Available Spaces'}
                         </button>
                     </div>
                 </div>
             </div>
+
+            {/* Error Message */}
+            {error && (
+                <div className="p-4 md:px-8 lg:px-20 xl:px-32">
+                    <div className="mx-auto max-w-6xl">
+                        <div
+                            className="p-4 rounded-lg mt-4"
+                            style={{
+                                backgroundColor: '#fee',
+                                border: '1px solid #fcc',
+                                color: '#c33',
+                            }}
+                        >
+                            {error}
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Results Section */}
             <div className="p-4 md:px-8 lg:px-20 xl:px-32">
@@ -596,7 +515,7 @@ export default function SearchPage() {
                                 Searching for available rooms...
                             </p>
                         </div>
-                    ) : results.length === 0 ? (
+                    ) : results.length === 0 && !error ? (
                         <div
                             className="text-center py-12 p-6 rounded-xl"
                             style={{
@@ -610,122 +529,400 @@ export default function SearchPage() {
                             </h3>
                             <p style={{ color: 'var(--color-text-muted)' }}>Try adjusting your search filters or selecting a different time.</p>
                         </div>
-                    ) : (
+                    ) : results.length > 0 ? (
                         <div>
                             <h2 className="text-2xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>
                                 Available Rooms ({totalResults})
                             </h2>
 
-                            {/* Results Grid - 1 column on mobile, 2 on tablet, 3 on desktop */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                {results.map((room) => (
-                                    <div
-                                        key={room.id}
-                                        className="p-6 rounded-xl shadow-md"
-                                        style={{
-                                            backgroundColor: 'var(--color-bg)',
-                                            border: '1px solid var(--color-border)',
-                                        }}
-                                    >
-                                        {/* Room Header */}
-                                        <div className="flex items-start justify-between mb-3">
-                                            <h3 className="text-xl font-bold" style={{ color: 'var(--color-primary)' }}>
-                                                {room.room_number}
-                                            </h3>
-                                            <span
-                                                className="px-3 py-1 rounded-full text-xs font-semibold"
-                                                style={{
-                                                    backgroundColor: room.is_private ? '#E3F2FD' : '#FFF4E6',
-                                                    color: room.is_private ? '#1976D2' : '#E67E00',
-                                                }}
-                                            >
-                                                {room.room_type}
-                                            </span>
-                                        </div>
+                            {/* Group results by room type */}
+                            <div className="space-y-8">
+                                {/* Classrooms Section */}
+                                {results.filter(r => r.room_type === 'Classroom').length > 0 && (
+                                    <div>
+                                        <h3 
+                                            className="text-xl font-bold mb-4 pb-2 border-b"
+                                            style={{ 
+                                                color: 'var(--color-primary)',
+                                                borderColor: 'var(--color-border)',
+                                            }}
+                                        >
+                                            Classrooms ({results.filter(r => r.room_type === 'Classroom').length})
+                                        </h3>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                            {results.filter(r => r.room_type === 'Classroom').map((room) => (
+                                                <div
+                                                    key={room.id}
+                                                    className="p-6 rounded-xl shadow-md"
+                                                    style={{
+                                                        backgroundColor: 'var(--color-bg)',
+                                                        border: '1px solid var(--color-border)',
+                                                    }}
+                                                >
+                                                    {/* Room Header */}
+                                                    <div className="flex items-start justify-between mb-3">
+                                                        <h3 className="text-xl font-bold" style={{ color: 'var(--color-primary)' }}>
+                                                            {room.room_number}
+                                                        </h3>
+                                                        <span
+                                                            className="px-3 py-1 rounded-full text-xs font-semibold"
+                                                            style={{
+                                                                backgroundColor: room.is_private ? '#E3F2FD' : '#FFF4E6',
+                                                                color: room.is_private ? '#1976D2' : '#E67E00',
+                                                            }}
+                                                        >
+                                                            {room.room_type}
+                                                        </span>
+                                                    </div>
 
-                                        {/* Location */}
-                                        <div className="flex items-center gap-1 text-sm mb-4" style={{ color: 'var(--color-text-muted)' }}>
-                                            <MapPin size={14} weight="fill" />
-                                            <span>
-                                                {room.wing} • Floor {room.floor}
-                                            </span>
-                                        </div>
+                                                    {/* Location */}
+                                                    <div className="flex items-center gap-1 text-sm mb-4" style={{ color: 'var(--color-text-muted)' }}>
+                                                        <MapPin size={14} weight="fill" />
+                                                        <span>
+                                                            {room.wing} • Floor {room.floor}
+                                                        </span>
+                                                    </div>
 
-                                        {/* Room Details */}
-                                        <div className="space-y-3 mb-4">
-                                            <div>
-                                                <div className="text-xs font-semibold mb-1" style={{ color: 'var(--color-text-muted)' }}>
-                                                    Capacity
-                                                </div>
-                                                <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
-                                                    <Users size={14} weight="fill" />
-                                                    {room.seats_available}/{room.capacity} available
-                                                </div>
-                                            </div>
-
-                                            <div>
-                                                <div className="text-xs font-semibold mb-1" style={{ color: 'var(--color-text-muted)' }}>
-                                                    Available Until
-                                                </div>
-                                                <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
-                                                    {formatTime(room.available_until)}
-                                                </div>
-                                            </div>
-
-                                            <div>
-                                                <div className="text-xs font-semibold mb-1" style={{ color: 'var(--color-text-muted)' }}>
-                                                    Equipment
-                                                </div>
-                                                <div className="flex flex-wrap gap-1">
-                                                    {room.equipment.length > 0 ? (
-                                                        room.equipment.map((eq, idx) => (
-                                                            <span
-                                                                key={idx}
-                                                                className="px-2 py-0.5 rounded text-xs"
+                                                    {/* Room Features - Badges */}
+                                                    <div className="flex flex-wrap gap-2 mb-4">
+                                                        {room.capacity !== null && (
+                                                            <div
+                                                                className="flex items-center gap-1 px-3 py-1 rounded-full text-sm"
                                                                 style={{
                                                                     backgroundColor: 'var(--color-bg-muted)',
                                                                     color: 'var(--color-text)',
                                                                 }}
                                                             >
-                                                                {eq}
-                                                            </span>
-                                                        ))
-                                                    ) : (
-                                                        <span style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>None</span>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        </div>
+                                                                <Users size={16} weight="duotone" />
+                                                                <span>{room.capacity} workstations</span>
+                                                            </div>
+                                                        )}
+                                                        {room.isAccessible && (
+                                                            <div
+                                                                className="flex items-center gap-1 px-3 py-1 rounded-full text-sm"
+                                                                style={{
+                                                                    backgroundColor: 'var(--color-bg-muted)',
+                                                                    color: 'var(--color-text)',
+                                                                }}
+                                                            >
+                                                                <Wheelchair size={16} weight="duotone" />
+                                                                <span>Accessible</span>
+                                                            </div>
+                                                        )}
+                                                        {room.hasProjector && (
+                                                            <div
+                                                                className="flex items-center gap-1 px-3 py-1 rounded-full text-sm"
+                                                                style={{
+                                                                    backgroundColor: 'var(--color-bg-muted)',
+                                                                    color: 'var(--color-text)',
+                                                                }}
+                                                            >
+                                                                <ProjectorScreen size={16} weight="duotone" />
+                                                                <span>Projector</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
 
-                                        {/* Action Buttons */}
-                                        <div className="space-y-2">
-                                            <button
-                                                onClick={() => router.push(`/map?room=${room.room_number}`)}
-                                                className="w-full py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
-                                                style={{
-                                                    backgroundColor: 'var(--color-bg-muted)',
-                                                    color: 'var(--color-text)',
-                                                    border: '1px solid var(--color-border)',
-                                                }}
-                                            >
-                                                <MapTrifold size={16} weight="regular" />
-                                                View on Map
-                                            </button>
-                                            <button
-                                                onClick={() =>
-                                                    router.push(`/bookings/new?roomId=${room.id}&date=${searchDate}&startTime=${searchTime}&endTime=${endTime}`)
-                                                }
-                                                className="w-full py-2 px-4 rounded-lg font-bold text-white text-sm transition"
-                                                style={{ backgroundColor: 'var(--color-primary)' }}
-                                            >
-                                                Book Room
-                                            </button>
+                                                    {/* Room Details */}
+                                                    <div className="space-y-3 mb-4">
+                                                        <div>
+                                                            <div className="text-xs font-semibold mb-1" style={{ color: 'var(--color-text-muted)' }}>
+                                                                Available Until
+                                                            </div>
+                                                            <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                                                                {formatTime(room.available_until)}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                    {/* Action Buttons */}
+                                                    <div className="space-y-2">
+                                                        <button
+                                                            onClick={() => router.push(`/map?room=${room.room_number}`)}
+                                                            className="w-full py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
+                                                            style={{
+                                                                backgroundColor: 'var(--color-bg-muted)',
+                                                                color: 'var(--color-text)',
+                                                                border: '1px solid var(--color-border)',
+                                                            }}
+                                                        >
+                                                            <MapTrifold size={16} weight="regular" />
+                                                            View on Map
+                                                        </button>
+                                                        <button
+                                                            onClick={() =>
+                                                                router.push(`/bookings/new?roomId=${room.id}&date=${searchDate}&startTime=${searchTime}&endTime=${endTime}`)
+                                                            }
+                                                            className="w-full py-2 px-4 rounded-lg font-bold text-white text-sm transition"
+                                                            style={{ backgroundColor: 'var(--color-primary)' }}
+                                                        >
+                                                            Book Room
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ))}
                                         </div>
                                     </div>
-                                ))}
+                                )}
+
+                                {/* Labs Section */}
+                                {results.filter(r => r.room_type === 'Lab').length > 0 && (
+                                    <div>
+                                        <h3 
+                                            className="text-xl font-bold mb-4 pb-2 border-b"
+                                            style={{ 
+                                                color: 'var(--color-primary)',
+                                                borderColor: 'var(--color-border)',
+                                            }}
+                                        >
+                                            Labs ({results.filter(r => r.room_type === 'Lab').length})
+                                        </h3>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                            {results.filter(r => r.room_type === 'Lab').map((room) => (
+                                                <div
+                                                    key={room.id}
+                                                    className="p-6 rounded-xl shadow-md"
+                                                    style={{
+                                                        backgroundColor: 'var(--color-bg)',
+                                                        border: '1px solid var(--color-border)',
+                                                    }}
+                                                >
+                                                    {/* Room Header */}
+                                                    <div className="flex items-start justify-between mb-3">
+                                                        <h3 className="text-xl font-bold" style={{ color: 'var(--color-primary)' }}>
+                                                            {room.room_number}
+                                                        </h3>
+                                                        <span
+                                                            className="px-3 py-1 rounded-full text-xs font-semibold"
+                                                            style={{
+                                                                backgroundColor: room.is_private ? '#E3F2FD' : '#FFF4E6',
+                                                                color: room.is_private ? '#1976D2' : '#E67E00',
+                                                            }}
+                                                        >
+                                                            {room.room_type}
+                                                        </span>
+                                                    </div>
+
+                                                    {/* Location */}
+                                                    <div className="flex items-center gap-1 text-sm mb-4" style={{ color: 'var(--color-text-muted)' }}>
+                                                        <MapPin size={14} weight="fill" />
+                                                        <span>
+                                                            {room.wing} • Floor {room.floor}
+                                                        </span>
+                                                    </div>
+
+                                                    {/* Room Features - Badges */}
+                                                    <div className="flex flex-wrap gap-2 mb-4">
+                                                        {room.capacity !== null && (
+                                                            <div
+                                                                className="flex items-center gap-1 px-3 py-1 rounded-full text-sm"
+                                                                style={{
+                                                                    backgroundColor: 'var(--color-bg-muted)',
+                                                                    color: 'var(--color-text)',
+                                                                }}
+                                                            >
+                                                                <Users size={16} weight="duotone" />
+                                                                <span>{room.capacity} workstations</span>
+                                                            </div>
+                                                        )}
+                                                        {room.isAccessible && (
+                                                            <div
+                                                                className="flex items-center gap-1 px-3 py-1 rounded-full text-sm"
+                                                                style={{
+                                                                    backgroundColor: 'var(--color-bg-muted)',
+                                                                    color: 'var(--color-text)',
+                                                                }}
+                                                            >
+                                                                <Wheelchair size={16} weight="duotone" />
+                                                                <span>Accessible</span>
+                                                            </div>
+                                                        )}
+                                                        {room.hasProjector && (
+                                                            <div
+                                                                className="flex items-center gap-1 px-3 py-1 rounded-full text-sm"
+                                                                style={{
+                                                                    backgroundColor: 'var(--color-bg-muted)',
+                                                                    color: 'var(--color-text)',
+                                                                }}
+                                                            >
+                                                                <ProjectorScreen size={16} weight="duotone" />
+                                                                <span>Projector</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+
+                                                    {/* Room Details */}
+                                                    <div className="space-y-3 mb-4">
+                                                        <div>
+                                                            <div className="text-xs font-semibold mb-1" style={{ color: 'var(--color-text-muted)' }}>
+                                                                Available Until
+                                                            </div>
+                                                            <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                                                                {formatTime(room.available_until)}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                    {/* Action Buttons */}
+                                                    <div className="space-y-2">
+                                                        <button
+                                                            onClick={() => router.push(`/map?room=${room.room_number}`)}
+                                                            className="w-full py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
+                                                            style={{
+                                                                backgroundColor: 'var(--color-bg-muted)',
+                                                                color: 'var(--color-text)',
+                                                                border: '1px solid var(--color-border)',
+                                                            }}
+                                                        >
+                                                            <MapTrifold size={16} weight="regular" />
+                                                            View on Map
+                                                        </button>
+                                                        <button
+                                                            onClick={() =>
+                                                                router.push(`/bookings/new?roomId=${room.id}&date=${searchDate}&startTime=${searchTime}&endTime=${endTime}`)
+                                                            }
+                                                            className="w-full py-2 px-4 rounded-lg font-bold text-white text-sm transition"
+                                                            style={{ backgroundColor: 'var(--color-primary)' }}
+                                                        >
+                                                            Book Room
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Project Rooms Section */}
+                                {results.filter(r => r.room_type === 'Project Room').length > 0 && (
+                                    <div>
+                                        <h3 
+                                            className="text-xl font-bold mb-4 pb-2 border-b"
+                                            style={{ 
+                                                color: 'var(--color-primary)',
+                                                borderColor: 'var(--color-border)',
+                                            }}
+                                        >
+                                            Project Rooms ({results.filter(r => r.room_type === 'Project Room').length})
+                                        </h3>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                            {results.filter(r => r.room_type === 'Project Room').map((room) => (
+                                                <div
+                                                    key={room.id}
+                                                    className="p-6 rounded-xl shadow-md"
+                                                    style={{
+                                                        backgroundColor: 'var(--color-bg)',
+                                                        border: '1px solid var(--color-border)',
+                                                    }}
+                                                >
+                                                    {/* Room Header */}
+                                                    <div className="flex items-start justify-between mb-3">
+                                                        <h3 className="text-xl font-bold" style={{ color: 'var(--color-primary)' }}>
+                                                            {room.room_number}
+                                                        </h3>
+                                                        <span
+                                                            className="px-3 py-1 rounded-full text-xs font-semibold"
+                                                            style={{
+                                                                backgroundColor: room.is_private ? '#E3F2FD' : '#FFF4E6',
+                                                                color: room.is_private ? '#1976D2' : '#E67E00',
+                                                            }}
+                                                        >
+                                                            {room.room_type}
+                                                        </span>
+                                                    </div>
+
+                                                    {/* Location */}
+                                                    <div className="flex items-center gap-1 text-sm mb-4" style={{ color: 'var(--color-text-muted)' }}>
+                                                        <MapPin size={14} weight="fill" />
+                                                        <span>
+                                                            {room.wing} • Floor {room.floor}
+                                                        </span>
+                                                    </div>
+
+                                                    {/* Room Features - Badges */}
+                                                    <div className="flex flex-wrap gap-2 mb-4">
+                                                        {room.capacity !== null && (
+                                                            <div
+                                                                className="flex items-center gap-1 px-3 py-1 rounded-full text-sm"
+                                                                style={{
+                                                                    backgroundColor: 'var(--color-bg-muted)',
+                                                                    color: 'var(--color-text)',
+                                                                }}
+                                                            >
+                                                                <Users size={16} weight="duotone" />
+                                                                <span>{room.capacity} workstations</span>
+                                                            </div>
+                                                        )}
+                                                        {room.isAccessible && (
+                                                            <div
+                                                                className="flex items-center gap-1 px-3 py-1 rounded-full text-sm"
+                                                                style={{
+                                                                    backgroundColor: 'var(--color-bg-muted)',
+                                                                    color: 'var(--color-text)',
+                                                                }}
+                                                            >
+                                                                <Wheelchair size={16} weight="duotone" />
+                                                                <span>Accessible</span>
+                                                            </div>
+                                                        )}
+                                                        {room.hasProjector && (
+                                                            <div
+                                                                className="flex items-center gap-1 px-3 py-1 rounded-full text-sm"
+                                                                style={{
+                                                                    backgroundColor: 'var(--color-bg-muted)',
+                                                                    color: 'var(--color-text)',
+                                                                }}
+                                                            >
+                                                                <ProjectorScreen size={16} weight="duotone" />
+                                                                <span>Projector</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+
+                                                    {/* Room Details */}
+                                                    <div className="space-y-3 mb-4">
+                                                        <div>
+                                                            <div className="text-xs font-semibold mb-1" style={{ color: 'var(--color-text-muted)' }}>
+                                                                Available Until
+                                                            </div>
+                                                            <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                                                                {formatTime(room.available_until)}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                    {/* Action Buttons */}
+                                                    <div className="space-y-2">
+                                                        <button
+                                                            onClick={() => router.push(`/map?room=${room.room_number}`)}
+                                                            className="w-full py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
+                                                            style={{
+                                                                backgroundColor: 'var(--color-bg-muted)',
+                                                                color: 'var(--color-text)',
+                                                                border: '1px solid var(--color-border)',
+                                                            }}
+                                                        >
+                                                            <MapTrifold size={16} weight="regular" />
+                                                            View on Map
+                                                        </button>
+                                                        <button
+                                                            onClick={() =>
+                                                                router.push(`/bookings/new?roomId=${room.id}&date=${searchDate}&startTime=${searchTime}&endTime=${endTime}`)
+                                                            }
+                                                            className="w-full py-2 px-4 rounded-lg font-bold text-white text-sm transition"
+                                                            style={{ backgroundColor: 'var(--color-primary)' }}
+                                                        >
+                                                            Book Room
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
-                    )}
+                    ) : null}
                 </div>
             </div>
         </div>
