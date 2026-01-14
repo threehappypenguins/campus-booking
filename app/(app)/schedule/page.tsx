@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { House, Calendar } from 'phosphor-react';
 import { TimeSlot } from '@/lib/types';
 import { BUILDING_HOURS } from '@/lib/types';
-import { timeOverlaps, addMinutes, has0830Class } from '@/lib/availability';
+import { timeOverlaps, addMinutes, getPreClassBlockingSlots } from '@/lib/availability';
 
 const WINGS = ['A-Wing', 'B-Wing', 'C-Wing', 'D-Wing'] as const;
 const AVAILABLE_WINGS = ['D-Wing'] as const;
@@ -229,9 +229,12 @@ function SchedulePageContent() {
       }
     }
 
-    // Check if this is an 8:00 slot and the room has an 8:30 class
-    if (timeSlot === '08:00' && has0830Class(room, date)) {
-      return { state: 'unavailable' };
+    // Check if this time slot overlaps with any pre-class blocking period (30 min before classes)
+    const preClassSlots = getPreClassBlockingSlots(room, date);
+    for (const preClassSlot of preClassSlots) {
+      if (timeOverlaps(timeSlot, slotEnd, preClassSlot.start, preClassSlot.end)) {
+        return { state: 'unavailable' };
+      }
     }
 
     // Check if within building hours
