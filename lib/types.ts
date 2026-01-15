@@ -50,8 +50,22 @@
   ];
 
   // Operating hours for the building
+  // Mon-Fri: 6:00 AM - 9:30 PM (06:00-21:30)
+  // Sat: 8:00 AM - 4:00 PM (08:00-16:00)
+  // Sun: Closed
   export const BUILDING_HOURS = {
-    start: "08:00",
-    end: "16:00",
-    daysOpen: [1, 2, 3, 4, 5], // Monday-Friday
+    daysOpen: [1, 2, 3, 4, 5, 6], // Monday-Saturday
+    getHours: (dayOfWeek: number): { start: string; end: string } | null => {
+      if (dayOfWeek === 0) { // Sunday - closed
+        return null;
+      }
+      if (dayOfWeek === 6) { // Saturday
+        return { start: "08:00", end: "16:00" };
+      }
+      // Monday-Friday (1-5)
+      return { start: "06:00", end: "21:30" };
+    },
+    // Legacy support - defaults to Monday-Friday hours
+    start: "06:00",
+    end: "21:30",
   };

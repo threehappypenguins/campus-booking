@@ -3,7 +3,8 @@
 import { useEffect, useState, useRef, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { House, Clock, Calendar, CaretDown, CaretUp, X } from 'phosphor-react';
-import { isTimeSlotAvailable, getScheduledClassesForDate, timeOverlaps } from '@/lib/availability';
+import { isTimeSlotAvailable, getScheduledClassesForDate, timeOverlaps, getDayOfWeek } from '@/lib/availability';
+import { BUILDING_HOURS } from '@/lib/types';
 
 type ClassroomStatus = 'available' | 'in-progress';
 
@@ -52,8 +53,10 @@ const isPastTime = (dateStr: string, timeStr: string): boolean => {
   return false;
 };
 
-// Generate time options from 8:00 AM to 4:00 PM in 30-minute increments
+// Generate time options based on building hours for the selected date
 const generateTimeOptions = (date?: string): string[] => {
+  if (!date) return [];
+  
   const options: string[] = [];
   const today = new Date().toISOString().split('T')[0];
   const isToday = date === today;
@@ -62,9 +65,22 @@ const generateTimeOptions = (date?: string): string[] => {
   const currentHour = now.getHours();
   const currentMinute = now.getMinutes();
   
-  for (let hour = 8; hour <= 16; hour++) {
-    for (let minute = 0; minute < 60; minute += 30) {
-      if (hour === 16 && minute > 0) break;
+  // Get building hours for this day
+  const dayOfWeek = getDayOfWeek(date);
+  const hours = BUILDING_HOURS.getHours(dayOfWeek);
+  
+  if (!hours) {
+    // Building is closed (Sunday)
+    return [];
+  }
+  
+  const [startHour, startMinute] = hours.start.split(':').map(Number);
+  const [endHour, endMinute] = hours.end.split(':').map(Number);
+  
+  for (let hour = startHour; hour <= endHour; hour++) {
+    const maxMinute = (hour === endHour) ? endMinute : 60;
+    for (let minute = (hour === startHour ? startMinute : 0); minute < maxMinute; minute += 30) {
+      if (hour === endHour && minute >= endMinute) break;
       
       // Skip past times if today
       if (isToday) {
@@ -653,12 +669,11 @@ function InteractiveMapPageContent() {
     setIsDragging(false);
   };
 
-  // Check if a date is a weekend
-  const isWeekend = (dateStr: string): boolean => {
+  // Check if a date is Sunday
+  const isSunday = (dateStr: string): boolean => {
     const [year, month, day] = dateStr.split('-').map(Number);
     const date = new Date(year, month - 1, day);
-    const dayOfWeek = date.getDay();
-    return dayOfWeek === 0 || dayOfWeek === 6;
+    return date.getDay() === 0;
   };
 
   // Auto-hide menu when duration is selected
@@ -846,9 +861,9 @@ function InteractiveMapPageContent() {
                     min={today}
                     onChange={(e) => {
                       const selectedDate = e.target.value;
-                      if (selectedDate && isWeekend(selectedDate)) {
+                      if (selectedDate && isSunday(selectedDate)) {
                         setDate('');
-                        setError('The building is closed on weekends (Saturday and Sunday). Please select a weekday.');
+                        setError('The building is closed on Sunday. Please select a different day.');
                       } else if (selectedDate && isPastDate(selectedDate)) {
                         setDate('');
                         setError('Cannot search for past dates. Please select today or a future date.');

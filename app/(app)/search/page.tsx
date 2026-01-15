@@ -5,6 +5,8 @@ export const dynamic = 'force-dynamic';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal, MapPin, Users, Desktop, ArrowLeft, MapTrifold, ProjectorScreen, Wheelchair } from 'phosphor-react';
+import { BUILDING_HOURS } from '@/lib/types';
+import { getDayOfWeek } from '@/lib/availability';
 
 interface AvailableRoom {
     id: string | number;
@@ -38,13 +40,13 @@ const getUrlParams = () => {
     return new URLSearchParams(window.location.search);
 };
 
-// Helper function to get next business day
-const getNextBusinessDay = (date: Date): string => {
+// Helper function to get next open day (skip Sunday only)
+const getNextOpenDay = (date: Date): string => {
     const nextDay = new Date(date);
     nextDay.setDate(nextDay.getDate() + 1);
     
-    // Skip weekends
-    while (nextDay.getDay() === 0 || nextDay.getDay() === 6) {
+    // Skip Sunday (day 0)
+    while (nextDay.getDay() === 0) {
         nextDay.setDate(nextDay.getDate() + 1);
     }
     
@@ -110,12 +112,11 @@ export default function SearchPage() {
     // Get today's date in YYYY-MM-DD format
     const today = new Date().toISOString().split('T')[0];
 
-    // Check if a date is a weekend (Saturday=6, Sunday=0)
-    const isWeekend = (dateStr: string): boolean => {
+    // Check if a date is Sunday (0 = Sunday)
+    const isSunday = (dateStr: string): boolean => {
         const [year, month, day] = dateStr.split('-').map(Number);
         const date = new Date(year, month - 1, day);
-        const dayOfWeek = date.getDay();
-        return dayOfWeek === 0 || dayOfWeek === 6;
+        return date.getDay() === 0;
     };
 
     // Initialize state from URL parameters on mount
@@ -148,11 +149,32 @@ export default function SearchPage() {
 
     // Generate available time options based on selected date
     useEffect(() => {
-        const allTimes = [
-            '08:00', '08:30', '09:00', '09:30', '10:00', '10:30',
-            '11:00', '11:30', '12:00', '12:30', '13:00', '13:30',
-            '14:00', '14:30', '15:00', '15:30', '16:00'
-        ];
+        if (!searchDate) {
+            setAvailableTimeOptions([]);
+            return;
+        }
+
+        const dayOfWeek = getDayOfWeek(searchDate);
+        const hours = BUILDING_HOURS.getHours(dayOfWeek);
+        
+        if (!hours) {
+            // Building is closed (Sunday)
+            setAvailableTimeOptions([]);
+            return;
+        }
+
+        // Generate time slots based on building hours
+        const allTimes: string[] = [];
+        const [startHour, startMinute] = hours.start.split(':').map(Number);
+        const [endHour, endMinute] = hours.end.split(':').map(Number);
+        
+        for (let hour = startHour; hour <= endHour; hour++) {
+            const maxMinute = (hour === endHour) ? endMinute : 60;
+            for (let minute = (hour === startHour ? startMinute : 0); minute < maxMinute; minute += 30) {
+                if (hour === endHour && minute >= endMinute) break;
+                allTimes.push(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+            }
+        }
 
         const today = new Date().toISOString().split('T')[0];
         
@@ -178,7 +200,7 @@ export default function SearchPage() {
         } else if (searchDate) {
             // Future date - show all times
             setAvailableTimeOptions(allTimes);
-            // Set to earliest available time (08:00)
+            // Set to earliest available time
             setSearchTime(allTimes[0]);
         }
     }, [searchDate]);
@@ -322,9 +344,9 @@ export default function SearchPage() {
                                 min={today}
                                 onChange={(e) => {
                                     const selectedDate = e.target.value;
-                                    if (selectedDate && isWeekend(selectedDate)) {
+                                    if (selectedDate && isSunday(selectedDate)) {
                                         setSearchDate('');
-                                        setError('The building is closed on weekends (Saturday and Sunday). Please select a weekday.');
+                                        setError('The building is closed on Sunday. Please select a different day.');
                                     } else {
                                         setSearchDate(selectedDate);
                                         setError(null);

@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal } from 'phosphor-react';
+import { BUILDING_HOURS } from '@/lib/types';
+import { getDayOfWeek } from '@/lib/availability';
 
 interface SearchFormProps {
   initialDate?: string;
@@ -49,13 +51,13 @@ const getNextTimeSlot = (): string => {
   return `${String(nextHours).padStart(2, '0')}:${String(nextMinutes).padStart(2, '0')}`;
 };
 
-// Helper function to get next business day
-const getNextBusinessDay = (date: Date): string => {
+// Helper function to get next open day (skip Sunday only)
+const getNextOpenDay = (date: Date): string => {
   const nextDay = new Date(date);
   nextDay.setDate(nextDay.getDate() + 1);
   
-  // Skip weekends
-  while (nextDay.getDay() === 0 || nextDay.getDay() === 6) {
+  // Skip Sunday (day 0)
+  while (nextDay.getDay() === 0) {
     nextDay.setDate(nextDay.getDate() + 1);
   }
   
@@ -93,11 +95,32 @@ export default function SearchForm({
 
   // Generate available time options based on selected date
   useEffect(() => {
-    const allTimes = [
-      '08:00', '08:30', '09:00', '09:30', '10:00', '10:30',
-      '11:00', '11:30', '12:00', '12:30', '13:00', '13:30',
-      '14:00', '14:30', '15:00', '15:30', '16:00'
-    ];
+    if (!searchDate) {
+      setAvailableTimeOptions([]);
+      return;
+    }
+
+    const dayOfWeek = getDayOfWeek(searchDate);
+    const hours = BUILDING_HOURS.getHours(dayOfWeek);
+    
+    if (!hours) {
+      // Building is closed (Sunday)
+      setAvailableTimeOptions([]);
+      return;
+    }
+
+    // Generate time slots based on building hours
+    const allTimes: string[] = [];
+    const [startHour, startMinute] = hours.start.split(':').map(Number);
+    const [endHour, endMinute] = hours.end.split(':').map(Number);
+    
+    for (let hour = startHour; hour <= endHour; hour++) {
+      const maxMinute = (hour === endHour) ? endMinute : 60;
+      for (let minute = (hour === startHour ? startMinute : 0); minute < maxMinute; minute += 30) {
+        if (hour === endHour && minute >= endMinute) break;
+        allTimes.push(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+      }
+    }
 
     const today = new Date().toISOString().split('T')[0];
     
@@ -116,9 +139,9 @@ export default function SearchForm({
       
       setAvailableTimeOptions(filteredTimes);
       
-      // If no times available today, move to next business day
+      // If no times available today, move to next open day
       if (filteredTimes.length === 0) {
-        const nextDay = getNextBusinessDay(now);
+        const nextDay = getNextOpenDay(now);
         setSearchDate(nextDay);
         return; // useEffect will run again with new date
       }
@@ -130,7 +153,7 @@ export default function SearchForm({
     } else {
       // Future date - show all times
       setAvailableTimeOptions(allTimes);
-      // Set to earliest available time (08:00) if no initial time
+      // Set to earliest available time if no initial time
       if (!initialTime) {
         setSearchTime(allTimes[0]);
       }
@@ -185,8 +208,8 @@ export default function SearchForm({
             if (selectedDate) {
               const date = new Date(selectedDate + 'T00:00:00');
               const dayOfWeek = date.getDay();
-              if (dayOfWeek === 0 || dayOfWeek === 6) {
-                alert('The campus is closed on weekends (Saturday and Sunday). Please select a weekday.');
+              if (dayOfWeek === 0) {
+                alert('The campus is closed on Sunday. Please select a different day.');
                 return;
               }
             }

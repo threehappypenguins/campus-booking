@@ -5,25 +5,35 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { House, Calendar } from 'phosphor-react';
 import { TimeSlot } from '@/lib/types';
 import { BUILDING_HOURS } from '@/lib/types';
-import { timeOverlaps, addMinutes } from '@/lib/availability';
+import { timeOverlaps, addMinutes, getDayOfWeek } from '@/lib/availability';
 
 const WINGS = ['A-Wing', 'B-Wing', 'C-Wing', 'D-Wing'] as const;
 const AVAILABLE_WINGS = ['D-Wing'] as const;
 
-// Generate time slots from 8:00 AM to 3:30 PM in 30-minute increments
-// Last slot is 15:30 since closing is at 16:00 (4 PM)
-const generateTimeSlots = (): string[] => {
+// Generate time slots based on building hours for a specific date
+const generateTimeSlots = (date: string): string[] => {
+  const dayOfWeek = getDayOfWeek(date);
+  const hours = BUILDING_HOURS.getHours(dayOfWeek);
+  
+  if (!hours) {
+    return []; // Building is closed (Sunday)
+  }
+
   const slots: string[] = [];
-  for (let hour = 8; hour < 16; hour++) {
-    for (let minute = 0; minute < 60; minute += 30) {
+  const [startHour, startMinute] = hours.start.split(':').map(Number);
+  const [endHour, endMinute] = hours.end.split(':').map(Number);
+  
+  for (let hour = startHour; hour <= endHour; hour++) {
+    const maxMinute = (hour === endHour) ? endMinute : 60;
+    for (let minute = (hour === startHour ? startMinute : 0); minute < maxMinute; minute += 30) {
+      if (hour === endHour && minute >= endMinute) break;
       const timeStr = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
       slots.push(timeStr);
     }
   }
+  
   return slots;
 };
-
-const TIME_SLOTS = generateTimeSlots();
 
 // Convert 24-hour time (HH:mm) to 12-hour format for display
 const formatTime12Hour = (time24: string): string => {
@@ -141,13 +151,15 @@ function SchedulePageContent() {
     }
   }, [wing, date, router]);
 
-  // Check if a date is a weekend (using timezone-safe parsing)
-  const isWeekend = (dateStr: string): boolean => {
+  // Check if a date is Sunday (using timezone-safe parsing)
+  const isSunday = (dateStr: string): boolean => {
     const [year, month, day] = dateStr.split('-').map(Number);
     const date = new Date(year, month - 1, day);
-    const dayOfWeek = date.getDay();
-    return dayOfWeek === 0 || dayOfWeek === 6;
+    return date.getDay() === 0;
   };
+
+  // Generate time slots based on selected date
+  const timeSlots = date ? generateTimeSlots(date) : [];
 
   // Fetch rooms from database when wing changes
   useEffect(() => {
@@ -267,17 +279,15 @@ function SchedulePageContent() {
       }
     }
 
-    // Check if this is 8:00-8:30 AM and there's an 8:30 AM class
-    if (timeSlot === '08:00') {
-      for (const classSlot of classes) {
-        if (classSlot.start === '08:30') {
-          return { state: 'unavailable', isPast };
-        }
-      }
+    // Get building hours for this date
+    const dayOfWeek = getDayOfWeek(date);
+    const hours = BUILDING_HOURS.getHours(dayOfWeek);
+    if (!hours) {
+      return { state: 'unavailable', isPast };
     }
 
     // Check if within building hours
-    if (timeSlot < BUILDING_HOURS.start || slotEnd > BUILDING_HOURS.end) {
+    if (timeSlot < hours.start || slotEnd > hours.end) {
       return { state: 'unavailable', isPast };
     }
 
@@ -296,9 +306,9 @@ function SchedulePageContent() {
   };
 
   const handleDateChange = (selectedDate: string) => {
-    if (selectedDate && isWeekend(selectedDate)) {
+    if (selectedDate && isSunday(selectedDate)) {
       setDate('');
-      setError('The building is closed on weekends (Saturday and Sunday). Please select a weekday.');
+      setError('The building is closed on Sunday. Please select a different day.');
     } else {
       setDate(selectedDate);
       setError(null);
@@ -321,7 +331,7 @@ function SchedulePageContent() {
         >
           {room.id}
         </td>
-        {TIME_SLOTS.map((timeSlot) => {
+                    {timeSlots.map((timeSlot) => {
           const blockState = getBlockState(room.id, timeSlot);
           const isAvailable = blockState.state === 'available';
           const isClass = blockState.state === 'class';
@@ -514,7 +524,7 @@ function SchedulePageContent() {
                     >
                       Room
                     </th>
-                    {TIME_SLOTS.map((timeSlot) => (
+                    {timeSlots.map((timeSlot) => (
                       <th
                         key={timeSlot}
                         className="px-3 py-2 text-center text-xs font-semibold border-b border-r"
@@ -536,7 +546,7 @@ function SchedulePageContent() {
                     <>
                       <tr>
                         <td
-                          colSpan={TIME_SLOTS.length + 1}
+                          colSpan={timeSlots.length + 1}
                           className="py-2 px-2 md:px-4 font-bold border-b"
                           style={{
                             backgroundColor: 'var(--color-bg-muted)',
@@ -556,7 +566,7 @@ function SchedulePageContent() {
                     <>
                       <tr>
                         <td
-                          colSpan={TIME_SLOTS.length + 1}
+                          colSpan={timeSlots.length + 1}
                           className="py-2 px-2 md:px-4 font-bold border-b"
                           style={{
                             backgroundColor: 'var(--color-bg-muted)',
@@ -576,7 +586,7 @@ function SchedulePageContent() {
                     <>
                       <tr>
                         <td
-                          colSpan={TIME_SLOTS.length + 1}
+                          colSpan={timeSlots.length + 1}
                           className="py-2 px-2 md:px-4 font-bold border-b"
                           style={{
                             backgroundColor: 'var(--color-bg-muted)',

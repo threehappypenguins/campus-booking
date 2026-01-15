@@ -49,13 +49,13 @@ const getNextTimeSlot = (): string => {
     return `${String(nextHours).padStart(2, '0')}:${String(nextMinutes).padStart(2, '0')}`;
 };
 
-// Helper function to get next business day
-const getNextBusinessDay = (date: Date): string => {
+// Helper function to get next open day (skip Sunday only)
+const getNextOpenDay = (date: Date): string => {
     const nextDay = new Date(date);
     nextDay.setDate(nextDay.getDate() + 1);
     
-    // Skip weekends
-    while (nextDay.getDay() === 0 || nextDay.getDay() === 6) {
+    // Skip Sunday (day 0)
+    while (nextDay.getDay() === 0) {
         nextDay.setDate(nextDay.getDate() + 1);
     }
     
@@ -97,9 +97,9 @@ export default function DashboardPage(){
             
             setAvailableTimeOptions(filteredTimes);
             
-            // If no times available today, move to next business day
+            // If no times available today, move to next open day
             if (filteredTimes.length === 0) {
-                const nextDay = getNextBusinessDay(now);
+                const nextDay = getNextOpenDay(now);
                 setSearchDate(nextDay);
                 return; // useEffect will run again with new date
             }
@@ -270,8 +270,8 @@ export default function DashboardPage(){
                                     if (selectedDate) {
                                         const date = new Date(selectedDate + 'T00:00:00');
                                         const dayOfWeek = date.getDay();
-                                        if (dayOfWeek === 0 || dayOfWeek === 6) {
-                                            alert('The campus is closed on weekends (Saturday and Sunday). Please select a weekday.');
+                                        if (dayOfWeek === 0) {
+                                            alert('The campus is closed on Sunday. Please select a different day.');
                                             return;
                                         }
                                     }
