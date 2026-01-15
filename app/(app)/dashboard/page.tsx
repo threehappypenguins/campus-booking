@@ -6,6 +6,8 @@ import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal, MapPin, PaperP
 import { ActionTile } from '../components/ActionTile';
 import InviteModal from '../components/InviteFriendModal';
 import RoomMapModal from '../components/RoomMapModal';
+import { useCurrentUser } from '@/app/hooks/useAuth';
+
 
 interface Room {
     room_number: string;
@@ -65,6 +67,7 @@ const getNextOpenDay = (date: Date): string => {
 
 export default function DashboardPage(){
     const router = useRouter();
+    const user = useCurrentUser();
     const [searchDate, setSearchDate] = useState<string>(() => {
         const today = new Date();
         return today.toISOString().split('T')[0];
@@ -245,7 +248,7 @@ export default function DashboardPage(){
                 }}
             >
                 <div className="mx-auto max-w-6xl">
-                    <h1 className="text-2xl font-bold text-white">Welcome back, Alex!</h1>
+                    <h1 className="text-2xl font-bold text-white">Welcome back, {user?.name}!</h1>
                     <p className="text-white mt-1">Find your perfect space</p>
 
                     {/* Search Card */}
