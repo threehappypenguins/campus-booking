@@ -1,18 +1,62 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Envelope, LockKey } from 'phosphor-react';
+import { supabase } from '@/lib/supabase';
+
+// Hardcoded user ID for demo
+const HARDCODED_USER_ID = '1b96d9b3-c97e-4bce-ab9a-187c065a52dc';
 
 export default function LoginPage() {
     const router = useRouter();
+    const searchParams = useSearchParams();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState('');
+    const [returnUrl, setReturnUrl] = useState('/dashboard');
 
-    const handleLogin = (e: React.FormEvent) => {
+    // Get the return URL from query params on mount
+    useEffect(() => {
+        const url = searchParams.get('returnUrl');
+        if (url) {
+            setReturnUrl(url);
+        }
+    }, [searchParams]);
+
+    const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
-        // Mock login - just redirect to dashboard
-        router.push('/dashboard');
+        setIsLoading(true);
+        setError('');
+
+        try {
+            // Fetch the specific user profile
+            const { data: profile, error: profileError } = await supabase
+                .from('profiles')
+                .select('*')
+                .eq('id', HARDCODED_USER_ID)
+                .single();
+
+            if (profileError || !profile) {
+                setError('Failed to find user profile. Please try again.');
+                setIsLoading(false);
+                return;
+            }
+
+            // Store user data in sessionStorage
+            if (typeof window !== 'undefined') {
+                sessionStorage.setItem('user_id', profile.id);
+                sessionStorage.setItem('user_name', profile.full_name || 'User');
+                sessionStorage.setItem('user_email', profile.email || email);
+            }
+            
+            // Redirect to the return URL or dashboard
+            router.push(returnUrl);
+        } catch (err) {
+            setError('An error occurred during login. Please try again.');
+            setIsLoading(false);
+        }
     };
 
     return (
@@ -49,6 +93,20 @@ export default function LoginPage() {
 
                     {/* Form */}
                     <form onSubmit={handleLogin} className="space-y-4">
+                        {/* Error message */}
+                        {error && (
+                            <div
+                                className="p-3 rounded-xl text-sm"
+                                style={{
+                                    backgroundColor: '#fee',
+                                    color: '#c00',
+                                    border: '1px solid #fcc',
+                                }}
+                            >
+                                {error}
+                            </div>
+                        )}
+
                         {/* Email input */}
                         <div className="relative">
                             <div className="absolute left-4 top-1/2 -translate-y-1/2">
@@ -59,7 +117,8 @@ export default function LoginPage() {
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 placeholder="student@nscc.ca"
-                                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2"
+                                disabled={isLoading}
+                                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 disabled:opacity-50"
                                 style={{
                                     backgroundColor: 'var(--color-bg)',
                                     borderColor: 'var(--color-border)',
@@ -79,7 +138,8 @@ export default function LoginPage() {
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 placeholder="Password"
-                                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2"
+                                disabled={isLoading}
+                                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 disabled:opacity-50"
                                 style={{
                                     backgroundColor: 'var(--color-bg)',
                                     borderColor: 'var(--color-border)',
@@ -92,13 +152,14 @@ export default function LoginPage() {
                         {/* Sign in button */}
                         <button
                             type="submit"
-                            className="w-full py-3 rounded-xl font-semibold transition-all hover:shadow-lg hover:scale-[1.02]"
+                            disabled={isLoading}
+                            className="w-full py-3 rounded-xl font-semibold transition-all hover:shadow-lg hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
                             style={{
                                 backgroundColor: 'var(--color-primary)',
                                 color: 'var(--color-bg)',
                             }}
                         >
-                            Sign In
+                            {isLoading ? 'Signing In...' : 'Sign In'}
                         </button>
                     </form>
 
@@ -131,7 +192,6 @@ export default function LoginPage() {
                         </div>
                     </div>
 
-
                     {/* Demo notice */}
                     <div
                         className="p-4 rounded-xl text-center"
@@ -144,8 +204,6 @@ export default function LoginPage() {
                             Demo: Use any email to sign in
                         </p>
                     </div>
-
-
                 </div>
             </div>
         </main>

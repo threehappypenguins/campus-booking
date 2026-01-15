@@ -3,6 +3,8 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { House, MapTrifold, CalendarCheck, Gear } from 'phosphor-react';
 import Image from "next/image";
+import { useAuth } from '@/app/hooks/useAuth';
+import { clearSession } from '@/lib/auth';  
 
 export default function AppLayout({
   children,
@@ -11,6 +13,7 @@ export default function AppLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { user, isLoading } = useAuth(); // Auto-redirects if not logged in
 
   const navItems = [
     { href: '/dashboard', label: 'Home', icon: House },
@@ -20,10 +23,29 @@ export default function AppLayout({
   ];
 
   const handleLogout = () => {
-    // Mock logout - redirect to landing page
-    router.push('/');
+    clearSession();
+    router.push('/login');
   };
 
+  // Show loading state while checking authentication
+  if (isLoading) {
+    return (
+      <div 
+        className="min-h-screen flex items-center justify-center"
+        style={{ backgroundColor: 'var(--color-bg-muted)' }}
+      >
+        <div className="text-center">
+          <div 
+            className="w-12 h-12 border-4 border-t-transparent rounded-full animate-spin mx-auto mb-4"
+            style={{ borderColor: 'var(--color-primary)', borderTopColor: 'transparent' }}
+          />
+          <p style={{ color: 'var(--color-text-muted)' }}>Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Only render the full layout if authenticated
   return (
     <div className="min-h-screen flex flex-col">
       {/* Mobile Navigation - Top (Logo Only) */}
@@ -80,7 +102,7 @@ export default function AppLayout({
         {/* User Info & Logout */}
         <div className="flex flex-col items-end gap-0.5">
           <span className="text-sm text-gray-100">
-            Logged in as: <span className="text-base font-semibold text-white">student@nscc.ca</span>
+            Logged in as: <span className="text-base font-semibold text-white">{user?.email}</span>
           </span>
 
           <button
