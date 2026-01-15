@@ -2,29 +2,20 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal, MapPin, PaperPlaneTilt, UserPlus, Users, Check, Book, MapTrifold, Star, Desktop } from 'phosphor-react';
+import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal, MapTrifold, Star, Desktop } from 'phosphor-react';
 import { ActionTile } from '../components/ActionTile';
 import InviteModal from '../components/InviteFriendModal';
 import RoomMapModal from '../components/RoomMapModal';
 import { useCurrentUser } from '@/app/hooks/useAuth';
+import BookingCard from '../components/BookingCard';
+import type { Booking } from '@/app/api/bookings/route';
 
-
-interface Room {
-    room_number: string;
-    floor?: string | number;
-}
-
-interface Booking {
-    id: string | number;
-    start_time: string;
-    end_time: string;
-    room: Room;
-}
 
 interface BookingsApiResponse {
     success: boolean;
     data: {
         upcoming: Booking[];
+        past: Booking[];
     };
 }
 
@@ -68,6 +59,9 @@ const getNextOpenDay = (date: Date): string => {
 export default function DashboardPage(){
     const router = useRouter();
     const user = useCurrentUser();
+    const isValidUuid = (value: string | null): value is string => (
+        !!value && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+    );
     const [searchDate, setSearchDate] = useState<string>(() => {
         const today = new Date();
         return today.toISOString().split('T')[0];
@@ -165,6 +159,7 @@ export default function DashboardPage(){
     const [activeBookings, setActiveBookings] = useState<Booking[]>([]);
     const [upcomingBookings, setUpcomingBookings] = useState<Booking[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
+    const [bookingError, setBookingError] = useState<string | null>(null);
 
     useEffect(() => {
         fetchBookings();
@@ -172,39 +167,52 @@ export default function DashboardPage(){
 
     const fetchBookings = async (): Promise<void> => {
         try {
-            const response = await fetch('/api/bookings?sample=true');
+            setBookingError(null);
+            const userId = typeof window !== 'undefined' ? sessionStorage.getItem('user_id') : null;
+            const params = new URLSearchParams();
+            if (isValidUuid(userId)) {
+                params.set('userId', userId);
+            }
+            const queryString = params.toString();
+            const response = await fetch(`/api/bookings${queryString ? `?${queryString}` : ''}`);
             const result: BookingsApiResponse = await response.json();
 
+            if (!response.ok || !result.success) {
+                throw new Error(result?.message || 'Failed to fetch bookings');
+            }
+
             if (result.success && result.data.upcoming) {
+                const now = new Date();
                 const active: Booking[] = [];
                 const upcoming: Booking[] = [];
 
                 result.data.upcoming.forEach(booking => {
-                    //for testing the first booking is active the rest are upcoming
-                    if (active.length === 0) {
+                    const startTime = new Date(booking.start_time);
+                    const endTime = new Date(booking.end_time);
+
+                    if (startTime <= now && endTime > now) {
                         active.push(booking);
-                    } else {
+                    } else if (startTime > now) {
                         upcoming.push(booking);
                     }
                 });
 
                 upcoming.sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
 
-                setActiveBookings(active);
-                setUpcomingBookings(upcoming.slice(0, 2));
+                const maxCards = 3;
+                const activeLimited = active.slice(0, maxCards);
+                const remainingSlots = Math.max(maxCards - activeLimited.length, 0);
+                const upcomingLimited = remainingSlots > 0 ? upcoming.slice(0, remainingSlots) : [];
+
+                setActiveBookings(activeLimited);
+                setUpcomingBookings(upcomingLimited);
             }
         } catch (error) {
             console.error('Error fetching bookings:', error);
+            setBookingError('Failed to fetch bookings');
         } finally {
             setLoading(false);
         }
-    };
-
-    const formatDate = (dateString: string): { month: string; day: number } => {
-        const date = new Date(dateString);
-        const month = date.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
-        const day = date.getDate();
-        return { month, day };
     };
 
     const formatTime = (dateString: string): string => {
@@ -227,13 +235,13 @@ export default function DashboardPage(){
         const formattedDate = bookingDate.toISOString().split('T')[0];
         
         setSelectedBooking({
-            roomId: booking.room.room_number,
+            roomId: booking.room.id,
             roomNumber: booking.room.room_number,
             date: formattedDate,
             startTime: formatTime(booking.start_time),
             endTime: formatTime(booking.end_time),
-            wing: 'D-Wing',
-            floor: booking.room.floor || 1
+            wing: booking.room.wing?.name || 'Unknown',
+            floor: booking.room.wing?.floor || 1
         });
         setShowInviteModal(true);
     };
@@ -485,6 +493,15 @@ export default function DashboardPage(){
                         <div className="text-center py-8" style={{ color: 'var(--color-text-muted)' }}>
                             Loading bookings...
                         </div>
+                    ) : bookingError ? (
+                        <div
+                            className="p-6 rounded-2xl text-center"
+                            style={{ backgroundColor: 'var(--color-bg)' }}
+                        >
+                            <p style={{ color: 'var(--color-text-muted)' }}>
+                                Failed to fetch bookings
+                            </p>
+                        </div>
                     ) : (
                         <>
                             {activeBookings.length === 0 && upcomingBookings.length === 0 ? (
@@ -499,302 +516,26 @@ export default function DashboardPage(){
                             ) : (
                                 <div className="flex flex-wrap gap-3">
                                     {/* Active Bookings */}
-                                    {activeBookings.map((booking) => {
-                                        const { month, day } = formatDate(booking.start_time);
-                                        const startTime = formatTime(booking.start_time);
-                                        const endTime = formatTime(booking.end_time);
-                                        const bookingDate = new Date(booking.start_time);
-
-                                        return (
-                                            <div
-                                                key={booking.id}
-                                                className="rounded-2xl shadow-md overflow-hidden flex-1 min-w-[340px] max-w-full"
-                                                style={{
-                                                    backgroundColor: 'var(--color-bg)'
-                                                }}
-                                            >
-                                                {/* Green header */}
-                                                <div
-                                                    className="px-4 py-1.5 flex items-center justify-between text-white font-bold"
-                                                    style={{ backgroundColor: 'var(--color-success)' }}
-                                                >
-
-                                                    <span>ACTIVE NOW</span>
-                                                    <span>{bookingDate.toLocaleDateString('en-CA')}</span>
-                                                </div>
-
-                                                {/* Content */}
-                                                <div className="p-3">
-                                                    <div className="flex gap-3 mb-2">
-                                                        <div
-                                                            className="w-12 h-12 rounded-lg flex items-center justify-center"
-                                                            style={{ backgroundColor: 'var(--color-bg-muted)' }}
-                                                        >
-                                                            <div
-                                                                className="w-12 h-12 rounded-lg flex items-center justify-center"
-                                                                style={{ backgroundColor: 'var(--color-success)' }}
-                                                            >
-                                                                <span className="exclamation-pulse" style={{
-                                                                    color: 'white',
-                                                                    fontSize: '32px',
-                                                                    fontWeight: 'bold',
-                                                                    lineHeight: '1'
-                                                                }}>
-                                                                    !
-                                                                </span>
-                                                            </div>
-
-                                                        </div>
-                                                        <div className="flex-1">
-                                                            <h3 className="font-bold text-lg mb-1" style={{ color: 'var(--color-text)' }}>
-                                                                {booking.room.room_number}
-                                                            </h3>
-                                                            <div className="flex items-center gap-1 text-sm" style={{ color: 'var(--color-text-muted)' }}>
-                                                                <MapPin size={14} weight="fill" />
-                                                                <span>IT Campus • Floor {booking.room.floor || '1'}</span>
-                                                            </div>
-                                                            <span
-                                                                className="inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold"
-                                                                style={{
-                                                                    backgroundColor: '#FFF4E6',
-                                                                    color: '#E67E00',
-                                                                }}
-                                                            >
-                                                                Full Room
-                                                            </span>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Time and Duration Grid - Using inline styles */}
-                                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }} className="mb-2">
-                                                        <div>
-                                                            <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
-                                                                Time
-                                                            </div>
-                                                            <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
-                                                                {startTime} - {endTime}
-                                                            </div>
-                                                        </div>
-                                                        <div>
-                                                            <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
-                                                                Duration
-                                                            </div>
-                                                            <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
-                                                                2 hours
-                                                            </div>
-                                                        </div>
-                                                        <div>
-                                                            <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
-                                                                Capacity
-                                                            </div>
-                                                            <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
-                                                                <Users size={14} weight="fill" />
-                                                                1/8 booked
-                                                            </div>
-                                                        </div>
-                                                        <div>
-                                                            <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
-                                                                Room Type
-                                                            </div>
-                                                            <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
-                                                                <Users size={14} weight="fill" />
-                                                                Study Room
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Action Buttons */}
-                                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }} className="mb-2">
-                                                        <button
-                                                        onClick={() => handleSeeOnMapClick(booking)}
-                                                            className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
-                                                            style={{
-                                                                backgroundColor: 'var(--color-bg-muted)',
-                                                                color: 'var(--color-text)',
-                                                                border: '1px solid var(--color-border)',
-                                                            }}
-                                                        >
-                                                            <PaperPlaneTilt size={16} weight="regular" />
-                                                            See on Map
-                                                        </button>
-                                                        <button
-                                                        onClick={() => handleInviteClick(booking)}
-                                                            className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
-                                                            style={{
-                                                                backgroundColor: 'var(--color-bg-muted)',
-                                                                color: 'var(--color-text)',
-                                                                border: '1px solid var(--color-border)',
-                                                            }}
-                                                        >
-                                                            <UserPlus size={16} weight="regular" />
-                                                            Invite Friend
-                                                        </button>
-                                                    </div>
-
-                                                    {/* Check In Button */}
-                                                    <button
-                                                        onClick={() => {
-                                                            // Handle check in
-                                                        }}
-                                                        className="w-full py-3 rounded-xl font-bold text-white transition flex items-center justify-center gap-2"
-                                                        style={{ backgroundColor: 'var(--color-success)' }}
-                                                    >
-                                                        <Check size={20} weight="bold" />
-                                                        Check In Now
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
+                                    {activeBookings.map((booking) => (
+                                        <BookingCard
+                                            key={booking.id}
+                                            booking={booking}
+                                            variant="active"
+                                            onSeeOnMap={handleSeeOnMapClick}
+                                            onInvite={handleInviteClick}
+                                        />
+                                    ))}
 
                                     {/* Upcoming Bookings */}
-                                    {upcomingBookings.map((booking) => {
-                                        const { month, day } = formatDate(booking.start_time);
-                                        const startTime = formatTime(booking.start_time);
-                                        const endTime = formatTime(booking.end_time);
-                                        const bookingDate = new Date(booking.start_time);
-
-                                        return (
-                                            <div
-                                                key={booking.id}
-                                                className="rounded-2xl shadow-md overflow-hidden flex-1 min-w-[340px] max-w-full"
-                                                style={{
-                                                    backgroundColor: 'var(--color-bg)'
-                                                }}
-                                            >
-                                                {/* Blue header */}
-                                                <div
-                                                    className="px-4 py-1.5 flex items-center justify-between text-white font-bold"
-                                                    style={{ backgroundColor: 'var(--color-primary)' }}
-                                                >
-                                                    <span>UPCOMING</span>
-                                                    <span>{bookingDate.toLocaleDateString('en-CA')}</span>
-                                                </div>
-
-                                                {/* Content */}
-                                                <div className="p-3">
-                                                    <div className="flex gap-3 mb-2">
-                                                        <div
-                                                            className="flex-shrink-0 rounded-lg flex flex-col items-center justify-center"
-                                                            style={{
-                                                                backgroundColor: 'var(--color-primary)',
-                                                                width: '48px',
-                                                                height: '48px',
-                                                                minWidth: '48px',
-                                                                minHeight: '48px',
-                                                                maxWidth: '48px',
-                                                                maxHeight: '48px'
-                                                            }}
-                                                        >
-                                                            <div className="text-xs font-bold" style={{ color: 'white' }}>
-                                                                {month}
-                                                            </div>
-                                                            <div className="text-xl font-bold" style={{ color: 'white', lineHeight: '1' }}>
-                                                                {day}
-                                                            </div>
-                                                        </div>
-                                                        <div className="flex-1">
-                                                            <h3 className="font-bold text-lg mb-1" style={{ color: 'var(--color-text)' }}>
-                                                                {booking.room.room_number}
-                                                            </h3>
-                                                            <div className="flex items-center gap-1 text-sm" style={{ color: 'var(--color-text-muted)' }}>
-                                                                <MapPin size={14} weight="fill" />
-                                                                <span>IT Campus • Floor {booking.room.floor || '1'}</span>
-                                                            </div>
-                                                            <span
-                                                                className="inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold"
-                                                                style={{
-                                                                    backgroundColor: '#FFF4E6',
-                                                                    color: '#E67E00',
-                                                                }}
-                                                            >
-                                                                Full Room
-                                                            </span>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Time and Duration Grid - Using inline styles */}
-                                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }} className="mb-2">
-                                                        <div>
-                                                            <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
-                                                                Time
-                                                            </div>
-                                                            <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
-                                                                {startTime} - {endTime}
-                                                            </div>
-                                                        </div>
-                                                        <div>
-                                                            <div className="text-xs font-semibold mb-1" style={{ color: 'var(--color-text-muted)' }}>
-                                                                Duration
-                                                            </div>
-                                                            <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
-                                                                1.5 hours
-                                                            </div>
-                                                        </div>
-                                                        <div>
-                                                            <div className="text-xs font-semibold mb-1" style={{ color: 'var(--color-text-muted)' }}>
-                                                                Capacity
-                                                            </div>
-                                                            <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
-                                                                <Users size={14} weight="fill" />
-                                                                1/4 booked
-                                                            </div>
-                                                        </div>
-                                                        <div>
-                                                            <div className="text-xs font-semibold mb-1" style={{ color: 'var(--color-text-muted)' }}>
-                                                                Room Type
-                                                            </div>
-                                                            <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
-                                                                <Book size={14} weight="fill" />
-                                                                Quiet Room
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Action Buttons */}
-                                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }} className="mb-2">
-                                                        <button
-                                                            onClick={() => handleSeeOnMapClick(booking)}
-                                                            className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
-                                                            style={{
-                                                                backgroundColor: 'var(--color-bg-muted)',
-                                                                color: 'var(--color-text)',
-                                                                border: '1px solid var(--color-border)',
-                                                            }}
-                                                        >
-                                                            <PaperPlaneTilt size={16} weight="regular" />
-                                                            See on Map
-                                                        </button>
-                                                        <button
-                                                            onClick={() => handleInviteClick(booking)}
-                                                            className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
-                                                            style={{
-                                                                backgroundColor: 'var(--color-bg-muted)',
-                                                                color: 'var(--color-text)',
-                                                                border: '1px solid var(--color-border)',
-                                                            }}
-                                                        >
-                                                            <UserPlus size={16} weight="regular" />
-                                                            Invite Friend
-                                                        </button>
-                                                    </div>
-
-                                                    {/* Cancel Button */}
-                                                    <button
-                                                        onClick={() => {
-                                                            if (confirm(`Cancel booking for ${booking.room.room_number}?`)) {
-                                                                // Handle cancel
-                                                            }
-                                                        }}
-                                                        className="w-full py-3 rounded-xl font-bold text-white transition"
-                                                        style={{ backgroundColor: 'var(--color-error)' }}
-                                                    >
-                                                        Cancel Booking
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
+                                    {upcomingBookings.map((booking) => (
+                                        <BookingCard
+                                            key={booking.id}
+                                            booking={booking}
+                                            variant="upcoming"
+                                            onSeeOnMap={handleSeeOnMapClick}
+                                            onInvite={handleInviteClick}
+                                        />
+                                    ))}
 
                                     {/* View All Button - Mobile Only */}
                                     {(activeBookings.length > 0 || upcomingBookings.length > 0) && (

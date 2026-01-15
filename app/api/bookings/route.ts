@@ -7,9 +7,15 @@ export interface Booking {
   status: 'active' | 'cancelled' | 'completed';
   start_time: string;
   end_time: string;
+  booking_type?: 'workstation' | 'entire_room';
+  workstations_booked?: number | null;
   room: {
     id: string;
     room_number: string;
+    category: string | null;
+    capacity: number | null;
+    has_projector: boolean;
+    is_accessible: boolean;
     wing: {
       id: number;
       name: string;
@@ -18,141 +24,10 @@ export interface Booking {
   };
 }
 
-// Generate sample bookings for development/demo purposes
-function getSampleBookings(): { upcoming: Booking[]; past: Booking[] } {
-  const now = new Date();
-  
-  // Create upcoming bookings (in the future)
-  const upcomingDate1 = new Date(now);
-  upcomingDate1.setDate(now.getDate() + 3); // 3 days from now
-  upcomingDate1.setHours(10, 0, 0, 0);
-  
-  const upcomingDate2 = new Date(now);
-  upcomingDate2.setDate(now.getDate() + 7); // 1 week from now
-  upcomingDate2.setHours(14, 30, 0, 0);
-  
-  const upcomingDate3 = new Date(now);
-  upcomingDate3.setDate(now.getDate() + 1); // Tomorrow
-  upcomingDate3.setHours(9, 0, 0, 0);
-
-  // Create past bookings (in the past)
-  const pastDate1 = new Date(now);
-  pastDate1.setDate(now.getDate() - 5); // 5 days ago
-  pastDate1.setHours(11, 0, 0, 0);
-  
-  const pastDate2 = new Date(now);
-  pastDate2.setDate(now.getDate() - 2); // 2 days ago
-  pastDate2.setHours(13, 0, 0, 0);
-
-  const upcoming: Booking[] = [
-    {
-      id: 'sample-1',
-      title: 'Study Room D213',
-      status: 'active',
-      start_time: upcomingDate1.toISOString(),
-      end_time: new Date(upcomingDate1.getTime() + 1.5 * 60 * 60 * 1000).toISOString(), // 1.5 hours
-      room: {
-        id: 'room-1',
-        room_number: 'D213',
-        wing: {
-          id: 1,
-          name: 'D-Wing',
-          floor: 2,
-        },
-      },
-    },
-    {
-      id: 'sample-2',
-      title: 'Study Session',
-      status: 'active',
-      start_time: upcomingDate2.toISOString(),
-      end_time: new Date(upcomingDate2.getTime() + 2 * 60 * 60 * 1000).toISOString(), // 2 hours
-      room: {
-        id: 'room-2',
-        room_number: 'D313',
-        wing: {
-          id: 2,
-          name: 'D-Wing',
-          floor: 3,
-        },
-      },
-    },
-    {
-      id: 'sample-3',
-      title: 'Group Project Meeting',
-      status: 'active',
-      start_time: upcomingDate3.toISOString(),
-      end_time: new Date(upcomingDate3.getTime() + 1 * 60 * 60 * 1000).toISOString(), // 1 hour
-      room: {
-        id: 'room-3',
-        room_number: 'D317',
-        wing: {
-          id: 2,
-          name: 'D-Wing',
-          floor: 3,
-        },
-      },
-    },
-  ];
-
-  const past: Booking[] = [
-    {
-      id: 'sample-4',
-      title: 'Study Room Booking',
-      status: 'active',
-      start_time: pastDate1.toISOString(),
-      end_time: new Date(pastDate1.getTime() + 1 * 60 * 60 * 1000).toISOString(), // 1 hour
-      room: {
-        id: 'room-4',
-        room_number: 'D325',
-        wing: {
-          id: 2,
-          name: 'D-Wing',
-          floor: 3,
-        },
-      },
-    },
-    {
-      id: 'sample-5',
-      title: 'Quiet Study Time',
-      status: 'active',
-      start_time: pastDate2.toISOString(),
-      end_time: new Date(pastDate2.getTime() + 2.5 * 60 * 60 * 1000).toISOString(), // 2.5 hours
-      room: {
-        id: 'room-5',
-        room_number: 'D227',
-        wing: {
-          id: 2,
-          name: 'D-Wing',
-          floor: 2,
-        },
-      },
-    },
-  ];
-
-  return { upcoming, past };
-}
-
 export async function GET(request: NextRequest) {
   try {
-    // TODO: Get user_id from authentication when auth is implemented
-    // For now, we'll fetch all bookings. In production, filter by auth.uid()
     const searchParams = request.nextUrl.searchParams;
     const userId = searchParams.get('userId'); // Optional for now
-    const useSample = searchParams.get('sample') === 'true'; // Force sample data
-
-    // If sample data is requested, return it immediately
-    if (useSample) {
-      const sampleData = getSampleBookings();
-      return NextResponse.json({
-        success: true,
-        data: sampleData,
-        counts: {
-          upcoming: sampleData.upcoming.length,
-          past: sampleData.past.length,
-        },
-      });
-    }
 
     // Build the query
     let query = supabase
@@ -161,11 +36,17 @@ export async function GET(request: NextRequest) {
         id,
         title,
         status,
+        booking_type,
+        workstations_booked,
         start_time,
         end_time,
         room:rooms!inner (
           id,
           room_number,
+          category,
+          capacity,
+          has_projector,
+          is_accessible,
           wing:wings (
             id,
             name,
@@ -185,16 +66,28 @@ export async function GET(request: NextRequest) {
 
     const { data, error } = await query;
 
-    // If there's an error or no data, return sample data for development
-    if (error || !data || data.length === 0) {
-      console.log('Using sample bookings data (database error or no bookings found)');
-      const sampleData = getSampleBookings();
+    if (error) {
+      console.error('Error fetching bookings:', error);
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Failed to fetch bookings',
+          error: error.message,
+        },
+        { status: 500 }
+      );
+    }
+
+    if (!data || data.length === 0) {
       return NextResponse.json({
         success: true,
-        data: sampleData,
+        data: {
+          upcoming: [],
+          past: [],
+        },
         counts: {
-          upcoming: sampleData.upcoming.length,
-          past: sampleData.past.length,
+          upcoming: 0,
+          past: 0,
         },
       });
     }
@@ -205,39 +98,32 @@ export async function GET(request: NextRequest) {
     const past: Booking[] = [];
 
     data.forEach((booking: any) => {
-      const startTime = new Date(booking.start_time);
+      const endTime = new Date(booking.end_time);
       const bookingData: Booking = {
         id: booking.id,
         title: booking.title,
         status: booking.status,
+        booking_type: booking.booking_type,
+        workstations_booked: booking.workstations_booked,
         start_time: booking.start_time,
         end_time: booking.end_time,
         room: {
           id: booking.room.id,
           room_number: booking.room.room_number,
+          category: booking.room.category,
+          capacity: booking.room.capacity,
+          has_projector: booking.room.has_projector,
+          is_accessible: booking.room.is_accessible,
           wing: booking.room.wing,
         },
       };
 
-      if (startTime >= now) {
+      if (endTime > now) {
         upcoming.push(bookingData);
       } else {
         past.push(bookingData);
       }
     });
-
-    // If no bookings found after processing, use sample data
-    if (upcoming.length === 0 && past.length === 0) {
-      const sampleData = getSampleBookings();
-      return NextResponse.json({
-        success: true,
-        data: sampleData,
-        counts: {
-          upcoming: sampleData.upcoming.length,
-          past: sampleData.past.length,
-        },
-      });
-    }
 
     // Sort upcoming by start_time ascending, past by start_time descending
     upcoming.sort((a, b) => 
