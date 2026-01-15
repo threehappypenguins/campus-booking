@@ -1,0 +1,287 @@
+import { Book, Check, MapPin, PaperPlaneTilt, ProjectorScreen, UserPlus, Users, Wheelchair } from 'phosphor-react';
+import type { Booking } from '@/app/api/bookings/route';
+
+type BookingVariant = 'active' | 'upcoming' | 'past';
+
+interface BookingCardProps {
+    booking: Booking;
+    variant: BookingVariant;
+    onSeeOnMap: (booking: Booking) => void;
+    onInvite?: (booking: Booking) => void;
+    onCancel?: (booking: Booking) => void;
+}
+
+const formatDate = (dateString: string): { month: string; day: number } => {
+    const date = new Date(dateString);
+    const month = date.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+    const day = date.getDate();
+    return { month, day };
+};
+
+const formatTime = (dateString: string): string => {
+    const date = new Date(dateString);
+    return date.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+    });
+};
+
+const formatDuration = (startTime: string, endTime: string): string => {
+    const start = new Date(startTime);
+    const end = new Date(endTime);
+    const diffMs = end.getTime() - start.getTime();
+    const diffHours = diffMs / (1000 * 60 * 60);
+
+    if (diffHours < 1) {
+        return `${Math.round(diffHours * 60)} minutes`;
+    }
+    if (diffHours === 1) {
+        return '1 hour';
+    }
+    return `${diffHours.toFixed(1)} hours`;
+};
+
+const getRoomTypeLabel = (category: string | null | undefined): string => {
+    switch (category) {
+        case 'classroom':
+            return 'Classroom';
+        case 'lab':
+            return 'Lab';
+        case 'study_space':
+            return 'Project Room';
+        default:
+            return 'Room';
+    }
+};
+
+const getHeaderStyle = (variant: BookingVariant) => {
+    if (variant === 'active') {
+        return { label: 'ACTIVE NOW', backgroundColor: 'var(--color-success)' };
+    }
+    if (variant === 'past') {
+        return { label: 'PAST', backgroundColor: '#6B7280' };
+    }
+    return { label: 'UPCOMING', backgroundColor: 'var(--color-primary)' };
+};
+
+export default function BookingCard({
+    booking,
+    variant,
+    onSeeOnMap,
+    onInvite,
+    onCancel,
+}: BookingCardProps) {
+    const { month, day } = formatDate(booking.start_time);
+    const startTime = formatTime(booking.start_time);
+    const endTime = formatTime(booking.end_time);
+    const duration = formatDuration(booking.start_time, booking.end_time);
+    const roomTypeLabel = getRoomTypeLabel(booking.room.category);
+    const headerStyle = getHeaderStyle(variant);
+    const wingName = booking.room.wing?.name;
+    const floor = booking.room.wing?.floor ?? 1;
+    const showCapacity = booking.room.capacity !== null && booking.room.capacity !== undefined && booking.room.category !== 'study_space';
+
+    return (
+        <div
+            className="rounded-2xl shadow-md overflow-hidden flex-1 min-w-[340px] max-w-full"
+            style={{
+                backgroundColor: 'var(--color-bg)',
+            }}
+        >
+            <div
+                className="px-4 py-1.5 flex items-center justify-between text-white font-bold"
+                style={{ backgroundColor: headerStyle.backgroundColor }}
+            >
+                <span>{headerStyle.label}</span>
+                <span>{new Date(booking.start_time).toLocaleDateString('en-CA')}</span>
+            </div>
+
+            <div className="p-3">
+                <div className="flex gap-3 mb-2">
+                    {variant === 'active' ? (
+                        <div
+                            className="w-12 h-12 rounded-lg flex items-center justify-center"
+                            style={{ backgroundColor: 'var(--color-bg-muted)' }}
+                        >
+                            <div
+                                className="w-12 h-12 rounded-lg flex items-center justify-center"
+                                style={{ backgroundColor: 'var(--color-success)' }}
+                            >
+                                <span
+                                    className="exclamation-pulse"
+                                    style={{
+                                        color: 'white',
+                                        fontSize: '32px',
+                                        fontWeight: 'bold',
+                                        lineHeight: '1',
+                                    }}
+                                >
+                                    !
+                                </span>
+                            </div>
+                        </div>
+                    ) : (
+                        <div
+                            className="flex-shrink-0 rounded-lg flex flex-col items-center justify-center"
+                            style={{
+                                backgroundColor: headerStyle.backgroundColor,
+                                width: '48px',
+                                height: '48px',
+                                minWidth: '48px',
+                                minHeight: '48px',
+                                maxWidth: '48px',
+                                maxHeight: '48px',
+                            }}
+                        >
+                            <div className="text-xs font-bold" style={{ color: 'white' }}>
+                                {month}
+                            </div>
+                            <div className="text-xl font-bold" style={{ color: 'white', lineHeight: '1' }}>
+                                {day}
+                            </div>
+                        </div>
+                    )}
+                    <div className="flex-1">
+                        <h3 className="font-bold text-lg mb-1" style={{ color: 'var(--color-text)' }}>
+                            {booking.room.room_number}
+                        </h3>
+                        <div className="flex items-center gap-1 text-sm" style={{ color: 'var(--color-text-muted)' }}>
+                            <MapPin size={14} weight="fill" />
+                            <span>IT Campus{wingName ? ` • ${wingName}` : ''} • Floor {floor}</span>
+                        </div>
+                        <div className="flex flex-wrap gap-2 mt-2">
+                            {showCapacity && (
+                                <div
+                                    className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold"
+                                    style={{
+                                        backgroundColor: 'var(--color-bg-muted)',
+                                        color: 'var(--color-text)',
+                                    }}
+                                >
+                                    <Users size={14} weight="duotone" />
+                                    <span>{booking.room.capacity} workstations</span>
+                                </div>
+                            )}
+                            {booking.room.is_accessible && (
+                                <div
+                                    className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold"
+                                    style={{
+                                        backgroundColor: 'var(--color-bg-muted)',
+                                        color: 'var(--color-text)',
+                                    }}
+                                >
+                                    <Wheelchair size={14} weight="duotone" />
+                                    <span>Accessible</span>
+                                </div>
+                            )}
+                            {booking.room.has_projector && (
+                                <div
+                                    className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold"
+                                    style={{
+                                        backgroundColor: 'var(--color-bg-muted)',
+                                        color: 'var(--color-text)',
+                                    }}
+                                >
+                                    <ProjectorScreen size={14} weight="duotone" />
+                                    <span>Projector</span>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }} className="mb-2">
+                    <div>
+                        <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                            Time
+                        </div>
+                        <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                            {startTime} - {endTime}
+                        </div>
+                    </div>
+                    <div>
+                        <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                            Duration
+                        </div>
+                        <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                            {duration}
+                        </div>
+                    </div>
+                    {showCapacity && (
+                        <div>
+                            <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                                Capacity
+                            </div>
+                            <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
+                                <Users size={14} weight="fill" />
+                                {booking.room.capacity} workstations
+                            </div>
+                        </div>
+                    )}
+                    <div>
+                        <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                            Room Type
+                        </div>
+                        <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
+                            <Book size={14} weight="fill" />
+                            {roomTypeLabel}
+                        </div>
+                    </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: onInvite ? '1fr 1fr' : '1fr', gap: '0.75rem' }} className="mb-2">
+                    <button
+                        onClick={() => onSeeOnMap(booking)}
+                        className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
+                        style={{
+                            backgroundColor: 'var(--color-bg-muted)',
+                            color: 'var(--color-text)',
+                            border: '1px solid var(--color-border)',
+                        }}
+                    >
+                        <PaperPlaneTilt size={16} weight="regular" />
+                        See on Map
+                    </button>
+                    {onInvite && (
+                        <button
+                            onClick={() => onInvite(booking)}
+                            className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
+                            style={{
+                                backgroundColor: 'var(--color-bg-muted)',
+                                color: 'var(--color-text)',
+                                border: '1px solid var(--color-border)',
+                            }}
+                        >
+                            <UserPlus size={16} weight="regular" />
+                            Invite Friend
+                        </button>
+                    )}
+                </div>
+
+                {variant === 'active' ? (
+                    <button
+                        onClick={() => {
+                            // Check in placeholder
+                        }}
+                        className="w-full py-3 rounded-xl font-bold text-white transition flex items-center justify-center gap-2"
+                        style={{ backgroundColor: 'var(--color-success)' }}
+                    >
+                        <Check size={20} weight="bold" />
+                        Check In Now
+                    </button>
+                ) : (
+                    onCancel && (
+                        <button
+                            onClick={() => onCancel(booking)}
+                            className="w-full py-3 rounded-xl font-bold text-white transition"
+                            style={{ backgroundColor: 'var(--color-error)' }}
+                        >
+                            Cancel Booking
+                        </button>
+                    )
+                )}
+            </div>
+        </div>
+    );
+}
