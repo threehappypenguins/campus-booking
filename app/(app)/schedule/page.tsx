@@ -126,6 +126,7 @@ function SchedulePageContent() {
   const [bookingSlots, setBookingSlots] = useState<{ [room: string]: TimeSlot[] }>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
   const [showMapModal, setShowMapModal] = useState(false);
   const [mapRoomId, setMapRoomId] = useState<string | null>(null);
 
@@ -161,8 +162,24 @@ function SchedulePageContent() {
     return date.getDay() === 0;
   };
 
+  const addDays = (dateStr: string, days: number): string => {
+    const [year, month, day] = dateStr.split('-').map(Number);
+    const date = new Date(year, month - 1, day + days);
+    const nextYear = date.getFullYear();
+    const nextMonth = String(date.getMonth() + 1).padStart(2, '0');
+    const nextDay = String(date.getDate()).padStart(2, '0');
+    return `${nextYear}-${nextMonth}-${nextDay}`;
+  };
+
+  const previousDate = date ? addDays(date, -1) : '';
+  const nextDate = date ? addDays(date, 1) : '';
+  const canGoBack = Boolean(date && previousDate >= today);
+  const isPastDate = Boolean(date && date < today);
+  const isClosedSunday = Boolean(date && isSunday(date));
+  const isDateValid = Boolean(date && !isPastDate && !isClosedSunday);
+
   // Generate time slots based on selected date
-  const timeSlots = date ? generateTimeSlots(date) : [];
+  const timeSlots = isDateValid ? generateTimeSlots(date) : [];
 
   // Fetch rooms from database when wing changes
   useEffect(() => {
@@ -202,7 +219,7 @@ function SchedulePageContent() {
 
   // Fetch blocked slots for all rooms in the selected wing
   useEffect(() => {
-    if (!wing || !date) {
+    if (!wing || !isDateValid) {
       setClassSlots({});
       setBookingSlots({});
       return;
@@ -309,14 +326,37 @@ function SchedulePageContent() {
   };
 
   const handleDateChange = (selectedDate: string) => {
-    if (selectedDate && isSunday(selectedDate)) {
-      setDate('');
-      setError('The building is closed on Sunday. Please select a different day.');
-    } else {
-      setDate(selectedDate);
-      setError(null);
+    setDate(selectedDate);
+    if (!selectedDate) {
+      setDateError(null);
+      return;
     }
+    if (selectedDate < today) {
+      setDateError('Please choose a valid date.');
+      return;
+    }
+    if (isSunday(selectedDate)) {
+      setDateError('The building is closed on Sunday. Please select a different day.');
+      return;
+    }
+    setDateError(null);
   };
+
+  useEffect(() => {
+    if (!date) {
+      setDateError(null);
+      return;
+    }
+    if (date < today) {
+      setDateError('Please choose a valid date.');
+      return;
+    }
+    if (isSunday(date)) {
+      setDateError('The building is closed on Sunday. Please select a different day.');
+      return;
+    }
+    setDateError(null);
+  }, [date, today]);
 
   const handleRoomMapOpen = (roomId: string) => {
     setMapRoomId(roomId);
@@ -453,7 +493,13 @@ function SchedulePageContent() {
               <select
                 id="wing"
                 value={wing}
-                onChange={(e) => setWing(e.target.value)}
+                onChange={(e) => {
+                  const nextWing = e.target.value;
+                  setWing(nextWing);
+                  if (nextWing && (!date || date < today)) {
+                    handleDateChange(today);
+                  }
+                }}
                 className="w-full px-4 py-2 rounded-lg border transition"
                 style={{
                   backgroundColor: 'var(--color-bg)',
@@ -484,24 +530,68 @@ function SchedulePageContent() {
                 <Calendar size={16} className="inline mr-1" />
                 Date (Required)
               </label>
-              <input
-                type="date"
-                id="date"
-                value={date}
-                min={today}
-                onChange={(e) => handleDateChange(e.target.value)}
-                className="w-full px-4 py-2 rounded-lg border transition"
-                style={{
-                  backgroundColor: 'var(--color-bg)',
-                  borderColor: 'var(--color-border)',
-                  color: 'var(--color-text)',
-                }}
-              />
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  id="date"
+                  value={date}
+                  min={today}
+                  onChange={(e) => handleDateChange(e.target.value)}
+                  className="w-full px-4 py-2 rounded-lg border transition"
+                  style={{
+                    backgroundColor: 'var(--color-bg)',
+                    borderColor: 'var(--color-border)',
+                    color: 'var(--color-text)',
+                  }}
+                />
+                {canGoBack && (
+                  <button
+                    type="button"
+                    onClick={() => handleDateChange(previousDate)}
+                    className="px-3 py-2 rounded-lg border"
+                    style={{
+                      backgroundColor: 'var(--color-bg)',
+                      borderColor: 'var(--color-border)',
+                      color: 'var(--color-text)',
+                    }}
+                    aria-label="Go to previous day"
+                  >
+                    &lt;
+                  </button>
+                )}
+                {date && (
+                  <button
+                    type="button"
+                    onClick={() => handleDateChange(nextDate)}
+                    className="px-3 py-2 rounded-lg border"
+                    style={{
+                      backgroundColor: 'var(--color-bg)',
+                      borderColor: 'var(--color-border)',
+                      color: 'var(--color-text)',
+                    }}
+                    aria-label="Go to next day"
+                  >
+                    &gt;
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
 
         {/* Error Message */}
+        {dateError && (
+          <div
+            className="p-4 rounded-lg mb-6"
+            style={{
+              backgroundColor: '#fee',
+              border: '1px solid #fcc',
+              color: '#c33',
+            }}
+          >
+            {dateError}
+          </div>
+        )}
         {error && (
           <div
             className="p-4 rounded-lg mb-6"
@@ -516,7 +606,7 @@ function SchedulePageContent() {
         )}
 
         {/* Schedule Grid */}
-        {wing && date && !loading && hasAnyRooms && (
+        {wing && isDateValid && !loading && hasAnyRooms && (
           <div
             className="rounded-xl shadow-lg overflow-hidden"
             style={{
@@ -636,7 +726,7 @@ function SchedulePageContent() {
         )}
 
         {/* Empty State */}
-        {wing && date && !loading && !hasAnyRooms && (
+        {wing && isDateValid && !loading && !hasAnyRooms && (
           <div
             className="p-8 rounded-xl text-center"
             style={{
@@ -651,7 +741,7 @@ function SchedulePageContent() {
         )}
 
         {/* Legend */}
-        {wing && date && !loading && hasAnyRooms && (
+        {wing && isDateValid && !loading && hasAnyRooms && (
           <div
             className="mt-6 p-4 rounded-lg"
             style={{
