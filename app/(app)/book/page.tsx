@@ -1,0 +1,744 @@
+'use client';
+
+import { useEffect, useState, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowLeft, CalendarBlank, Clock, MapPin, Users, CheckCircle, XCircle, Lock } from 'phosphor-react';
+import { supabase } from '@/lib/supabase';
+import { BUILDING_HOURS } from '@/lib/types';
+import { getDayOfWeek } from '@/lib/availability';
+
+interface RoomDetails {
+  id: string;
+  room_number: string;
+  capacity: number | null;
+  category: string;
+  has_projector: boolean;
+  is_accessible: boolean;
+  wing: {
+    name: string;
+    floor: number;
+  } | null;
+}
+
+interface AvailabilityData {
+  canBookSpace: boolean;
+  canBookPrivate: boolean;
+  capacity: number;
+  availableSpaces: number;
+  hasAnyBookings: boolean;
+  hasClassConflict?: boolean;
+  classConflictMessage?: string;
+}
+
+function NewBookingPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  
+  // Support both roomId (UUID) and room (room number) parameters
+  const roomIdParam = searchParams.get('roomId') || '';
+  const roomNumberParam = searchParams.get('room') || '';
+  const dateParam = searchParams.get('date') || '';
+  const startTimeParam = searchParams.get('startTime') || '';
+  const endTimeParam = searchParams.get('endTime') || '';
+
+  const [roomId, setRoomId] = useState<string>('');
+  const [roomDetails, setRoomDetails] = useState<RoomDetails | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  
+  const [date, setDate] = useState(dateParam);
+  const [startTime, setStartTime] = useState(startTimeParam);
+  const [endTime, setEndTime] = useState(endTimeParam);
+  const [availableTimeOptions, setAvailableTimeOptions] = useState<string[]>([]);
+  
+  const [availability, setAvailability] = useState<AvailabilityData | null>(null);
+  const [checkingAvailability, setCheckingAvailability] = useState(false);
+  const [creatingBooking, setCreatingBooking] = useState(false);
+
+  // Fetch room details - handle both roomId (UUID) and room (room number)
+  useEffect(() => {
+    if (!roomIdParam && !roomNumberParam) {
+      setError('Room ID or room number is required');
+      setLoading(false);
+      return;
+    }
+
+    const fetchRoomDetails = async () => {
+      try {
+        let query = supabase
+          .from('rooms')
+          .select(`
+            id,
+            room_number,
+            capacity,
+            category,
+            has_projector,
+            is_accessible,
+            wings (
+              name,
+              floor
+            )
+          `);
+
+        // Query by roomId (UUID) or room_number
+        if (roomIdParam) {
+          query = query.eq('id', roomIdParam);
+        } else if (roomNumberParam) {
+          query = query.eq('room_number', roomNumberParam.toUpperCase());
+        }
+
+        const { data, error: roomError } = await query.single();
+
+        if (roomError || !data) {
+          throw new Error('Room not found');
+        }
+
+        // Transform the data to match RoomDetails interface
+        const roomData = data as any;
+        const wingData = Array.isArray(roomData.wings) && roomData.wings.length > 0 
+          ? roomData.wings[0] 
+          : null;
+
+        // Store the roomId for later use
+        setRoomId(roomData.id);
+
+        setRoomDetails({
+          id: roomData.id,
+          room_number: roomData.room_number,
+          capacity: roomData.capacity,
+          category: roomData.category,
+          has_projector: roomData.has_projector,
+          is_accessible: roomData.is_accessible,
+          wing: wingData ? {
+            name: wingData.name,
+            floor: wingData.floor,
+          } : null,
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to load room details');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchRoomDetails();
+  }, [roomIdParam, roomNumberParam]);
+
+  // Generate available time options based on selected date
+  useEffect(() => {
+    if (!date) {
+      setAvailableTimeOptions([]);
+      return;
+    }
+
+    const dayOfWeek = getDayOfWeek(date);
+    const hours = BUILDING_HOURS.getHours(dayOfWeek);
+    
+    if (!hours) {
+      setAvailableTimeOptions([]);
+      return;
+    }
+
+    const allTimes: string[] = [];
+    const [startHour, startMinute] = hours.start.split(':').map(Number);
+    const [endHour, endMinute] = hours.end.split(':').map(Number);
+    
+    for (let hour = startHour; hour <= endHour; hour++) {
+      const maxMinute = (hour === endHour) ? endMinute : 60;
+      for (let minute = (hour === startHour ? startMinute : 0); minute < maxMinute; minute += 30) {
+        if (hour === endHour && minute >= endMinute) break;
+        allTimes.push(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+      }
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+    
+    if (date === today) {
+      const now = new Date();
+      const currentHour = now.getHours();
+      const currentMinute = now.getMinutes();
+      
+      // Filter out past times - add 1 minute buffer
+      const filteredTimes = allTimes.filter(time => {
+        const [hour, minute] = time.split(':').map(Number);
+        if (hour > currentHour) return true;
+        if (hour === currentHour && minute >= currentMinute) return true; // Allow current time slot
+        return false;
+      });
+      
+      setAvailableTimeOptions(filteredTimes);
+      
+      // If current start time is in the past, reset it
+      if (startTime) {
+        const [startHour, startMin] = startTime.split(':').map(Number);
+        if (startHour < currentHour || (startHour === currentHour && startMin < currentMinute)) {
+          if (filteredTimes.length > 0) {
+            setStartTime(filteredTimes[0]);
+            setEndTime(''); // Reset end time
+          }
+        }
+      }
+    } else {
+      setAvailableTimeOptions(allTimes);
+    }
+  }, [date]);
+
+  // Check availability when date, startTime, or endTime changes
+  useEffect(() => {
+    if (!roomId || !date || !startTime || !endTime) {
+      setAvailability(null);
+      return;
+    }
+
+    const checkAvailability = async () => {
+      setCheckingAvailability(true);
+      try {
+        const params = new URLSearchParams({
+          roomId,
+          date,
+          startTime,
+          endTime,
+        });
+
+        const response = await fetch(`/api/bookings/check-availability?${params.toString()}`);
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || 'Failed to check availability');
+        }
+
+        setAvailability(result.data);
+      } catch (err) {
+        console.error('Error checking availability:', err);
+        setError(err instanceof Error ? err.message : 'Failed to check availability');
+      } finally {
+        setCheckingAvailability(false);
+      }
+    };
+
+    // Debounce the check
+    const timeoutId = setTimeout(checkAvailability, 300);
+    return () => clearTimeout(timeoutId);
+  }, [roomId, date, startTime, endTime]);
+
+  // Calculate end time options based on start time
+  const getEndTimeOptions = (): string[] => {
+    if (!startTime || availableTimeOptions.length === 0) return [];
+    
+    const startIndex = availableTimeOptions.indexOf(startTime);
+    if (startIndex === -1) return [];
+    
+    return availableTimeOptions.slice(startIndex + 1);
+  };
+
+  const formatTime = (time: string): string => {
+    const [hours, minutes] = time.split(':').map(Number);
+    const hour12 = hours > 12 ? hours - 12 : hours === 0 ? 12 : hours;
+    const amPm = hours >= 12 ? 'PM' : 'AM';
+    return `${hour12}:${String(minutes).padStart(2, '0')} ${amPm}`;
+  };
+
+  const formatDate = (dateStr: string): string => {
+    // Parse YYYY-MM-DD format correctly to avoid timezone issues
+    const [year, month, day] = dateStr.split('-').map(Number);
+    const date = new Date(year, month - 1, day); // month is 0-indexed
+    return date.toLocaleDateString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+  };
+
+  const handleBookSpace = async () => {
+    if (!roomId || !date || !startTime || !endTime || !availability?.canBookSpace || creatingBooking) {
+      return;
+    }
+
+    // Validate that booking is not in the past
+    // Allow booking if start time is within the current 30-minute block
+    const startDateTime = new Date(`${date}T${startTime}:00`);
+    const now = new Date();
+    
+    // Round current time down to the nearest 30-minute block
+    const currentMinutes = now.getMinutes();
+    const roundedMinutes = Math.floor(currentMinutes / 30) * 30;
+    const roundedTime = new Date(now);
+    roundedTime.setMinutes(roundedMinutes, 0, 0);
+    
+    // Allow booking if start time is at or after the current 30-minute block
+    // This allows booking a block that has already started (e.g., at 11:05, can book 11:00-12:00)
+    if (startDateTime < roundedTime) {
+      alert('Cannot create a booking in the past. Please select a current or future time slot.');
+      return;
+    }
+
+    setCreatingBooking(true);
+    try {
+      // Convert date and time to full ISO timestamps
+      const endDateTime = new Date(`${date}T${endTime}:00`);
+
+      const response = await fetch('/api/bookings', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          roomId,
+          startTime: startDateTime.toISOString(),
+          endTime: endDateTime.toISOString(),
+          bookingType: 'workstation',
+          title: `Booking for ${roomDetails?.room_number}`,
+          // TODO: Get userId from authentication when auth is implemented
+          userId: null, // Will use placeholder for now
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        // Log full error details for debugging
+        console.error('Booking creation failed:', {
+          status: response.status,
+          result,
+          error: result.error,
+        });
+        throw new Error(result.message || result.error || 'Failed to create booking');
+      }
+
+      // Show success message and redirect
+      alert('Booking created successfully!');
+      router.push('/bookings');
+    } catch (error) {
+      console.error('Error creating booking:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Failed to create booking';
+      alert(errorMessage);
+    } finally {
+      setCreatingBooking(false);
+    }
+  };
+
+  const handleBookPrivate = async () => {
+    if (!roomId || !date || !startTime || !endTime || !availability?.canBookPrivate || creatingBooking) {
+      return;
+    }
+
+    // Validate that booking is not in the past
+    // Allow booking if start time is within the current 30-minute block
+    const startDateTime = new Date(`${date}T${startTime}:00`);
+    const now = new Date();
+    
+    // Round current time down to the nearest 30-minute block
+    const currentMinutes = now.getMinutes();
+    const roundedMinutes = Math.floor(currentMinutes / 30) * 30;
+    const roundedTime = new Date(now);
+    roundedTime.setMinutes(roundedMinutes, 0, 0);
+    
+    // Allow booking if start time is at or after the current 30-minute block
+    // This allows booking a block that has already started (e.g., at 11:05, can book 11:00-12:00)
+    if (startDateTime < roundedTime) {
+      alert('Cannot create a booking in the past. Please select a current or future time slot.');
+      return;
+    }
+
+    setCreatingBooking(true);
+    try {
+      // Convert date and time to full ISO timestamps
+      const endDateTime = new Date(`${date}T${endTime}:00`);
+
+      const response = await fetch('/api/bookings', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          roomId,
+          startTime: startDateTime.toISOString(),
+          endTime: endDateTime.toISOString(),
+          bookingType: 'entire_room',
+          title: `Private booking for ${roomDetails?.room_number}`,
+          // TODO: Get userId from authentication when auth is implemented
+          userId: null, // Will use placeholder for now
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        // Log full error details for debugging
+        console.error('Private booking creation failed:', {
+          status: response.status,
+          result,
+          error: result.error,
+        });
+        throw new Error(result.message || result.error || 'Failed to create booking');
+      }
+
+      // Show success message and redirect
+      alert('Private booking created successfully!');
+      router.push('/bookings');
+    } catch (error) {
+      console.error('Error creating private booking:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Failed to create booking';
+      alert(errorMessage);
+    } finally {
+      setCreatingBooking(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-4 mx-auto mb-4" style={{ borderColor: 'var(--color-primary)' }}></div>
+          <p className="font-medium" style={{ color: 'var(--color-text)' }}>Loading booking details...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error && !roomDetails) {
+    return (
+      <div className="flex items-center justify-center min-h-screen p-4" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
+        <div className="bg-red-50 border-2 border-red-200 rounded-xl p-8 max-w-md">
+          <div className="text-red-600 text-4xl mb-4">⚠️</div>
+          <h2 className="text-red-900 font-bold text-xl mb-2">Error</h2>
+          <p className="text-red-800 mb-4">{error}</p>
+          <button
+            onClick={() => router.back()}
+            className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+          >
+            Go Back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ backgroundColor: 'var(--color-bg-muted)', minHeight: '100vh' }}>
+      {/* Header */}
+      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-4 shadow-sm">
+        <div className="max-w-4xl mx-auto">
+          <button
+            onClick={() => router.back()}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 transition-colors mb-4"
+            style={{ color: 'var(--color-primary)' }}
+          >
+            <ArrowLeft size={20} weight="bold" />
+            <span className="text-sm font-medium">Back</span>
+          </button>
+
+          <h1 className="text-2xl sm:text-3xl font-bold mb-2" style={{ color: 'var(--color-primary)' }}>
+            Book {roomDetails?.room_number}
+          </h1>
+          {roomDetails?.wing && (
+            <p className="text-slate-600">
+              {roomDetails.wing.name} • Level {roomDetails.wing.floor}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="px-4 sm:px-6 py-6">
+        <div className="max-w-4xl mx-auto">
+          {/* Room Details Card */}
+          {roomDetails && (
+            <div className="bg-white rounded-xl shadow-md p-6 mb-6 border border-slate-200">
+              <h2 className="text-xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>Room Details</h2>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="flex items-center gap-3">
+                  <Users size={24} style={{ color: 'var(--color-primary)' }} />
+                  <div>
+                    <div className="text-sm text-slate-600">Capacity</div>
+                    <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                      {roomDetails.capacity || 'N/A'} workstations
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <MapPin size={24} style={{ color: 'var(--color-primary)' }} />
+                  <div>
+                    <div className="text-sm text-slate-600">Location</div>
+                    <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                      {roomDetails.wing?.name} • Level {roomDetails.wing?.floor}
+                    </div>
+                  </div>
+                </div>
+
+                {roomDetails.has_projector && (
+                  <div className="flex items-center gap-3">
+                    <div className="text-sm text-slate-600">Features</div>
+                    <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                      Projector Available
+                    </div>
+                  </div>
+                )}
+
+                {roomDetails.is_accessible && (
+                  <div className="flex items-center gap-3">
+                    <div className="text-sm text-slate-600">Accessibility</div>
+                    <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                      Wheelchair Accessible
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Booking Time Selection */}
+          <div className="bg-white rounded-xl shadow-md p-6 mb-6 border border-slate-200">
+            <h2 className="text-xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>Select Time</h2>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-semibold mb-2" style={{ color: 'var(--color-text)' }}>
+                  Date
+                </label>
+                <div className="flex items-center gap-3">
+                  <CalendarBlank size={20} style={{ color: 'var(--color-text-muted)' }} />
+                  <input
+                    type="date"
+                    value={date}
+                    min={new Date().toISOString().split('T')[0]}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="flex-1 outline-none text-base py-2 px-3 rounded-lg border border-slate-300"
+                    style={{
+                      backgroundColor: 'var(--color-bg-muted)',
+                      color: 'var(--color-text)',
+                    }}
+                  />
+                </div>
+                {date && (
+                  <p className="text-sm text-slate-600 mt-1 ml-8">{formatDate(date)}</p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold mb-2" style={{ color: 'var(--color-text)' }}>
+                    Start Time
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <Clock size={20} style={{ color: 'var(--color-text-muted)' }} />
+                    <select
+                      value={startTime}
+                      onChange={(e) => {
+                        setStartTime(e.target.value);
+                        // Auto-set end time to 30 minutes later if not set
+                        if (!endTime) {
+                          const [hours, minutes] = e.target.value.split(':').map(Number);
+                          const endMinutes = minutes + 30;
+                          const endHours = hours + Math.floor(endMinutes / 60);
+                          const finalMinutes = endMinutes % 60;
+                          setEndTime(`${String(endHours).padStart(2, '0')}:${String(finalMinutes).padStart(2, '0')}`);
+                        }
+                      }}
+                      className="flex-1 outline-none text-base py-2 px-3 rounded-lg border border-slate-300"
+                      style={{
+                        backgroundColor: 'var(--color-bg-muted)',
+                        color: 'var(--color-text)',
+                      }}
+                    >
+                      <option value="">Select start time</option>
+                      {availableTimeOptions.map(time => (
+                        <option key={time} value={time}>
+                          {formatTime(time)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2" style={{ color: 'var(--color-text)' }}>
+                    End Time
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <Clock size={20} style={{ color: 'var(--color-text-muted)' }} />
+                    <select
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
+                      disabled={!startTime}
+                      className="flex-1 outline-none text-base py-2 px-3 rounded-lg border border-slate-300 disabled:opacity-50"
+                      style={{
+                        backgroundColor: 'var(--color-bg-muted)',
+                        color: 'var(--color-text)',
+                      }}
+                    >
+                      <option value="">Select end time</option>
+                      {getEndTimeOptions().map(time => (
+                        <option key={time} value={time}>
+                          {formatTime(time)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Availability Status */}
+          {checkingAvailability && (
+            <div className="bg-white rounded-xl shadow-md p-6 mb-6 border border-slate-200">
+              <div className="flex items-center gap-3">
+                <div className="animate-spin rounded-full h-5 w-5 border-b-2" style={{ borderColor: 'var(--color-primary)' }}></div>
+                <span style={{ color: 'var(--color-text)' }}>Checking availability...</span>
+              </div>
+            </div>
+          )}
+
+          {availability && !checkingAvailability && (
+            <div className="bg-white rounded-xl shadow-md p-6 mb-6 border border-slate-200">
+              <h2 className="text-xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>Availability</h2>
+              
+              <div className="space-y-3">
+                {availability.hasClassConflict ? (
+                  <div className="flex items-center gap-3 p-4 rounded-lg" style={{ backgroundColor: '#FEF3C7', border: '1px solid #FCD34D' }}>
+                    <XCircle size={24} className="text-amber-600" weight="fill" />
+                    <div>
+                      <div className="font-semibold" style={{ color: '#92400E' }}>
+                        {availability.classConflictMessage || 'Class in session during this time'}
+                      </div>
+                      <div className="text-sm" style={{ color: '#B45309' }}>
+                        Room is unavailable due to scheduled class
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3">
+                    {availability.canBookSpace ? (
+                      <CheckCircle size={24} className="text-green-600" weight="fill" />
+                    ) : (
+                      <XCircle size={24} className="text-red-600" weight="fill" />
+                    )}
+                    <div>
+                      <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                        {availability.canBookSpace ? 'Spaces Available' : 'No Spaces Available'}
+                      </div>
+                      <div className="text-sm text-slate-600">
+                        {availability.availableSpaces} of {availability.capacity} workstations available
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {availability.canBookPrivate && !availability.hasClassConflict && (
+                  <div className="flex items-center gap-3">
+                    <CheckCircle size={24} className="text-green-600" weight="fill" />
+                    <div>
+                      <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                        Room Available for Private Booking
+                      </div>
+                      <div className="text-sm text-slate-600">
+                        No bookings during this time
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Booking Summary */}
+          {date && startTime && endTime && (
+            <div className="bg-white rounded-xl shadow-md p-6 mb-6 border border-slate-200">
+              <h2 className="text-xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>Booking Summary</h2>
+              
+              <div className="space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Room:</span>
+                  <span className="font-semibold" style={{ color: 'var(--color-text)' }}>{roomDetails?.room_number}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Date:</span>
+                  <span className="font-semibold" style={{ color: 'var(--color-text)' }}>{formatDate(date)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Time:</span>
+                  <span className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                    {formatTime(startTime)} - {formatTime(endTime)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Action Buttons */}
+          <div className="space-y-3">
+            <button
+              onClick={handleBookSpace}
+              disabled={!availability?.canBookSpace || creatingBooking}
+              className="w-full py-4 px-6 rounded-lg font-bold text-white text-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              style={{
+                backgroundColor: availability?.canBookSpace && !creatingBooking ? 'var(--color-primary)' : '#9CA3AF',
+              }}
+            >
+              {creatingBooking ? (
+                <>
+                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                  Creating Booking...
+                </>
+              ) : availability?.canBookSpace ? (
+                <>
+                  <CheckCircle size={24} weight="fill" />
+                  Book Now
+                </>
+              ) : (
+                <>
+                  <Lock size={24} weight="fill" />
+                  Book Now (Unavailable)
+                </>
+              )}
+            </button>
+
+            {availability?.canBookPrivate && (
+              <button
+                onClick={handleBookPrivate}
+                disabled={creatingBooking}
+                className="w-full py-4 px-6 rounded-lg font-bold text-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                style={{
+                  backgroundColor: 'var(--color-bg-muted)',
+                  color: 'var(--color-primary)',
+                  border: '2px solid var(--color-primary)',
+                }}
+              >
+                {creatingBooking ? (
+                  <>
+                    <div className="animate-spin rounded-full h-5 w-5 border-b-2" style={{ borderColor: 'var(--color-primary)' }}></div>
+                    Creating Booking...
+                  </>
+                ) : (
+                  <>
+                    <Lock size={24} weight="fill" />
+                    Book Room as Private
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function NewBookingPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex items-center justify-center min-h-screen" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-4 mx-auto mb-4" style={{ borderColor: 'var(--color-primary)' }}></div>
+          <p className="font-medium" style={{ color: 'var(--color-text)' }}>Loading...</p>
+        </div>
+      </div>
+    }>
+      <NewBookingPageContent />
+    </Suspense>
+  );
+}

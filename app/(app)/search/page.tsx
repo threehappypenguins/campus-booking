@@ -755,7 +755,7 @@ export default function SearchPage() {
                                                         </button>
                                                         <button
                                                             onClick={() =>
-                                                                router.push(`/bookings/new?roomId=${room.id}&date=${searchDate}&startTime=${searchTime}&endTime=${endTime}`)
+                                                                router.push(`/book?roomId=${room.id}&date=${searchDate}&startTime=${searchTime}&endTime=${endTime}`)
                                                             }
                                                             className="w-full py-2 px-4 rounded-lg font-bold text-white text-sm transition"
                                                             style={{ backgroundColor: 'var(--color-primary)' }}
@@ -879,7 +879,7 @@ export default function SearchPage() {
                                                         </button>
                                                         <button
                                                             onClick={() =>
-                                                                router.push(`/bookings/new?roomId=${room.id}&date=${searchDate}&startTime=${searchTime}&endTime=${endTime}`)
+                                                                router.push(`/book?roomId=${room.id}&date=${searchDate}&startTime=${searchTime}&endTime=${endTime}`)
                                                             }
                                                             className="w-full py-2 px-4 rounded-lg font-bold text-white text-sm transition"
                                                             style={{ backgroundColor: 'var(--color-primary)' }}
@@ -1003,7 +1003,7 @@ export default function SearchPage() {
                                                         </button>
                                                         <button
                                                             onClick={() =>
-                                                                router.push(`/bookings/new?roomId=${room.id}&date=${searchDate}&startTime=${searchTime}&endTime=${endTime}`)
+                                                                router.push(`/book?roomId=${room.id}&date=${searchDate}&startTime=${searchTime}&endTime=${endTime}`)
                                                             }
                                                             className="w-full py-2 px-4 rounded-lg font-bold text-white text-sm transition"
                                                             style={{ backgroundColor: 'var(--color-primary)' }}
