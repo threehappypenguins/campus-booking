@@ -1,8 +1,10 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Calendar, Clock, MapPin, DotsThreeVertical, Pencil, X } from 'phosphor-react';
+import { Calendar, Clock, MapPin, DotsThreeVertical, Pencil, X, Users, Book, PaperPlaneTilt, UserPlus, Check } from 'phosphor-react';
+import { useRouter } from 'next/navigation';
 import { Booking } from '@/app/api/bookings/route';
+import InviteModal from '../components/InviteFriendModal';
 
 interface BookingsData {
   upcoming: Booking[];
@@ -10,12 +12,15 @@ interface BookingsData {
 }
 
 export default function BookingsPage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
   const [bookings, setBookings] = useState<BookingsData>({ upcoming: [], past: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const menuRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [selectedBooking, setSelectedBooking] = useState<any | null>(null);
 
   useEffect(() => {
     fetchBookings();
@@ -42,8 +47,17 @@ export default function BookingsPage() {
     try {
       setLoading(true);
       setError(null);
-      // TODO: Add userId parameter when authentication is implemented
-      const response = await fetch('/api/bookings');
+      
+      // Get user ID from sessionStorage
+      const userId = typeof window !== 'undefined' ? sessionStorage.getItem('user_id') : null;
+      
+      if (!userId) {
+        setError('Please log in to view your bookings');
+        setLoading(false);
+        return;
+      }
+
+      const response = await fetch(`/api/bookings?userId=${encodeURIComponent(userId)}`);
       const data = await response.json();
 
       if (!response.ok || !data.success) {
@@ -89,10 +103,41 @@ export default function BookingsPage() {
     }
   };
 
-  const getBuildingName = (wing: { name: string } | null) => {
-    if (!wing) return 'IT Campus';
-    // Extract building name from wing (e.g., "D-Wing" -> "IT Campus")
-    return 'IT Campus';
+  const getBookingTypeLabel = (bookingType?: string): string => {
+    return bookingType === 'entire_room' ? 'Full Room' : 'Workstation';
+  };
+
+  const getCategoryLabel = (category?: string): string => {
+    if (!category) return 'Room';
+    const categoryMap: { [key: string]: string } = {
+      'classroom': 'Classroom',
+      'lab': 'Lab',
+      'study_space': 'Study Space',
+      'office': 'Office',
+      'washroom': 'Washroom'
+    };
+    return categoryMap[category] || category.charAt(0).toUpperCase() + category.slice(1);
+  };
+
+  const handleSeeOnMapClick = (booking: Booking) => {
+    const roomNumber = booking.room.room_number;
+    router.push(`/locate-room?room=${encodeURIComponent(roomNumber)}`);
+  };
+
+  const handleInviteClick = (booking: Booking) => {
+    const bookingDate = new Date(booking.start_time);
+    const formattedDate = bookingDate.toISOString().split('T')[0];
+    
+    setSelectedBooking({
+      roomId: booking.room.id,
+      roomNumber: booking.room.room_number,
+      date: formattedDate,
+      startTime: formatTime(booking.start_time),
+      endTime: formatTime(booking.end_time),
+      wing: booking.room.wing?.name || 'Unknown',
+      floor: booking.room.wing?.floor || 1
+    });
+    setShowInviteModal(true);
   };
 
   const handleMenuToggle = (bookingId: string) => {
@@ -213,127 +258,260 @@ export default function BookingsPage() {
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="flex flex-wrap gap-3">
             {currentBookings.map((booking) => {
               const { month, day } = formatDate(booking.start_time);
               const startTime = formatTime(booking.start_time);
+              const endTime = formatTime(booking.end_time);
+              const bookingDate = new Date(booking.start_time);
               const duration = calculateDuration(booking.start_time, booking.end_time);
-              const building = getBuildingName(booking.room.wing);
+              const bookingTypeLabel = getBookingTypeLabel(booking.booking_type);
+              const categoryLabel = getCategoryLabel(booking.room.category);
+              const workstationsBooked = booking.workstations_booked || 0;
+              const capacity = booking.room.capacity || 0;
+              const wingName = booking.room.wing?.name || 'Unknown';
+              const floor = booking.room.wing?.floor || 'Unknown';
+              
+              // Determine if this booking is currently active (for upcoming tab)
+              const now = new Date();
+              const startDateTime = new Date(booking.start_time);
+              const endDateTime = new Date(booking.end_time);
+              const isActive = activeTab === 'upcoming' && startDateTime <= now && endDateTime > now;
+              const headerColor = isActive ? 'var(--color-success)' : 'var(--color-primary)';
+              const headerText = isActive ? 'ACTIVE NOW' : activeTab === 'upcoming' ? 'UPCOMING' : 'PAST';
 
               return (
                 <div
                   key={booking.id}
-                  className="p-4 rounded-xl shadow-sm"
+                  className="rounded-2xl shadow-md overflow-hidden flex-1 min-w-[340px] max-w-full relative"
                   style={{
-                    backgroundColor: 'var(--color-bg)',
-                    border: '1px solid var(--color-border)',
+                    backgroundColor: 'var(--color-bg)'
                   }}
                 >
-                  <div className="flex gap-4">
-                    {/* Date Indicator */}
-                    <div
-                      className="shrink-0 w-16 h-16 rounded-lg flex flex-col items-center justify-center text-white font-bold"
-                      style={{ backgroundColor: 'var(--color-primary)' }}
-                    >
-                      <div className="text-xs leading-tight">{month}</div>
-                      <div className="text-2xl leading-none">{day}</div>
-                    </div>
+                  {/* Colored header */}
+                  <div
+                    className="px-4 py-1.5 flex items-center justify-between text-white font-bold"
+                    style={{ backgroundColor: headerColor }}
+                  >
+                    <span>{headerText}</span>
+                    <span>{bookingDate.toLocaleDateString('en-CA')}</span>
+                  </div>
 
-                    {/* Booking Details */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between mb-2 relative">
-                        <h3 className="font-bold text-lg" style={{ color: 'var(--color-text)' }}>
+                  {/* Menu button (absolute positioned) */}
+                  <div className="absolute top-3 right-3 z-10" ref={(el) => { menuRefs.current[booking.id] = el; }}>
+                    <button
+                      onClick={() => handleMenuToggle(booking.id)}
+                      className="p-1 rounded transition"
+                      style={{ 
+                        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                        color: 'white'
+                      }}
+                    >
+                      <DotsThreeVertical size={20} weight="bold" />
+                    </button>
+                    
+                    {/* Dropdown Menu */}
+                    {openMenuId === booking.id && (
+                      <div
+                        className="absolute right-0 mt-1 w-40 rounded-lg shadow-lg z-20 py-1"
+                        style={{
+                          backgroundColor: 'var(--color-bg)',
+                          border: '1px solid var(--color-border)',
+                        }}
+                      >
+                        {activeTab === 'upcoming' && (
+                          <>
+                            <button
+                              onClick={() => handleEdit(booking)}
+                              className="w-full px-4 py-2 text-left flex items-center gap-2 hover:bg-gray-100 transition"
+                              style={{ color: 'var(--color-text)' }}
+                            >
+                              <Pencil size={16} weight="regular" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              onClick={() => handleCancel(booking)}
+                              className="w-full px-4 py-2 text-left flex items-center gap-2 hover:bg-gray-100 transition"
+                              style={{ color: 'var(--color-error)' }}
+                            >
+                              <X size={16} weight="regular" />
+                              <span>Cancel</span>
+                            </button>
+                          </>
+                        )}
+                        {activeTab === 'past' && (
+                          <button
+                            onClick={() => handleEdit(booking)}
+                            className="w-full px-4 py-2 text-left flex items-center gap-2 hover:bg-gray-100 transition"
+                            style={{ color: 'var(--color-text)' }}
+                          >
+                            <Pencil size={16} weight="regular" />
+                            <span>View Details</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Content */}
+                  <div className="p-3">
+                    <div className="flex gap-3 mb-2">
+                      {/* Icon/Date Box */}
+                      {isActive ? (
+                        <div
+                          className="w-12 h-12 rounded-lg flex items-center justify-center"
+                          style={{ backgroundColor: 'var(--color-bg-muted)' }}
+                        >
+                          <div
+                            className="w-12 h-12 rounded-lg flex items-center justify-center"
+                            style={{ backgroundColor: 'var(--color-success)' }}
+                          >
+                            <span className="exclamation-pulse" style={{
+                              color: 'white',
+                              fontSize: '32px',
+                              fontWeight: 'bold',
+                              lineHeight: '1'
+                            }}>
+                              !
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div
+                          className="flex-shrink-0 rounded-lg flex flex-col items-center justify-center"
+                          style={{
+                            backgroundColor: 'var(--color-primary)',
+                            width: '48px',
+                            height: '48px',
+                            minWidth: '48px',
+                            minHeight: '48px',
+                            maxWidth: '48px',
+                            maxHeight: '48px'
+                          }}
+                        >
+                          <div className="text-xs font-bold" style={{ color: 'white' }}>
+                            {month}
+                          </div>
+                          <div className="text-xl font-bold" style={{ color: 'white', lineHeight: '1' }}>
+                            {day}
+                          </div>
+                        </div>
+                      )}
+                      
+                      <div className="flex-1">
+                        <h3 className="font-bold text-lg mb-1" style={{ color: 'var(--color-text)' }}>
                           {booking.room.room_number}
                         </h3>
-                        <div className="relative" ref={(el) => { menuRefs.current[booking.id] = el; }}>
-                          <button
-                            onClick={() => handleMenuToggle(booking.id)}
-                            className="p-1 rounded hover:bg-gray-100 transition"
-                            style={{ color: 'var(--color-text-muted)' }}
-                          >
-                            <DotsThreeVertical size={20} weight="bold" />
-                          </button>
-                          
-                          {/* Dropdown Menu */}
-                          {openMenuId === booking.id && (
-                            <div
-                              className="absolute right-0 mt-1 w-40 rounded-lg shadow-lg z-20 py-1"
-                              style={{
-                                backgroundColor: 'var(--color-bg)',
-                                border: '1px solid var(--color-border)',
-                              }}
-                            >
-                              {activeTab === 'upcoming' && (
-                                <>
-                                  <button
-                                    onClick={() => handleEdit(booking)}
-                                    className="w-full px-4 py-2 text-left flex items-center gap-2 hover:bg-gray-100 transition"
-                                    style={{ color: 'var(--color-text)' }}
-                                  >
-                                    <Pencil size={16} weight="regular" />
-                                    <span>Edit</span>
-                                  </button>
-                                  <button
-                                    onClick={() => handleCancel(booking)}
-                                    className="w-full px-4 py-2 text-left flex items-center gap-2 hover:bg-gray-100 transition"
-                                    style={{ color: 'var(--color-error)' }}
-                                  >
-                                    <X size={16} weight="regular" />
-                                    <span>Cancel</span>
-                                  </button>
-                                </>
-                              )}
-                              {activeTab === 'past' && (
-                                <button
-                                  onClick={() => handleEdit(booking)}
-                                  className="w-full px-4 py-2 text-left flex items-center gap-2 hover:bg-gray-100 transition"
-                                  style={{ color: 'var(--color-text)' }}
-                                >
-                                  <Pencil size={16} weight="regular" />
-                                  <span>View Details</span>
-                                </button>
-                              )}
-                            </div>
-                          )}
+                        <div className="flex items-center gap-1 text-sm" style={{ color: 'var(--color-text-muted)' }}>
+                          <MapPin size={14} weight="fill" />
+                          <span>IT Campus • {wingName} • Floor {floor}</span>
                         </div>
-                      </div>
-
-                      <div className="space-y-1 mb-3">
-                        <div className="flex items-center gap-1.5 text-sm">
-                          <MapPin size={14} weight="fill" style={{ color: 'var(--color-text-muted)' }} />
-                          <span style={{ color: 'var(--color-text-muted)' }}>{building}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-sm">
-                          <Clock size={14} weight="fill" style={{ color: 'var(--color-text-muted)' }} />
-                          <span style={{ color: 'var(--color-text-muted)' }}>
-                            {startTime} • {duration}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Status Tags */}
-                      <div className="flex gap-2 flex-wrap">
                         <span
-                          className="px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1"
+                          className="inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold"
                           style={{
-                            backgroundColor: 'var(--color-primary-light)',
-                            color: 'var(--color-primary-dark)',
+                            backgroundColor: '#FFF4E6',
+                            color: '#E67E00',
                           }}
                         >
-                          <Calendar size={12} weight="fill" />
-                          {activeTab === 'upcoming' ? 'Upcoming' : 'Past'}
-                        </span>
-                        <span
-                          className="px-2.5 py-1 rounded-full text-xs font-medium"
-                          style={{
-                            backgroundColor: 'var(--color-primary-light)',
-                            color: 'var(--color-primary-dark)',
-                          }}
-                        >
-                          Full Room
+                          {bookingTypeLabel}
                         </span>
                       </div>
                     </div>
+
+                    {/* Time and Duration Grid */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }} className="mb-2">
+                      <div>
+                        <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                          Time
+                        </div>
+                        <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                          {startTime} - {endTime}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                          Duration
+                        </div>
+                        <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                          {duration}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                          Capacity
+                        </div>
+                        <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
+                          <Users size={14} weight="fill" />
+                          {capacity > 0 ? `${workstationsBooked}/${capacity} booked` : 'N/A'}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                          Room Type
+                        </div>
+                        <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
+                          <Book size={14} weight="fill" />
+                          {categoryLabel}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }} className="mb-2">
+                      <button
+                        onClick={() => handleSeeOnMapClick(booking)}
+                        className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
+                        style={{
+                          backgroundColor: 'var(--color-bg-muted)',
+                          color: 'var(--color-text)',
+                          border: '1px solid var(--color-border)',
+                        }}
+                      >
+                        <PaperPlaneTilt size={16} weight="regular" />
+                        See on Map
+                      </button>
+                      {activeTab === 'upcoming' && (
+                        <button
+                          onClick={() => handleInviteClick(booking)}
+                          className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
+                          style={{
+                            backgroundColor: 'var(--color-bg-muted)',
+                            color: 'var(--color-text)',
+                            border: '1px solid var(--color-border)',
+                          }}
+                        >
+                          <UserPlus size={16} weight="regular" />
+                          Invite Friend
+                        </button>
+                      )}
+                      {activeTab === 'past' && (
+                        <div></div>
+                      )}
+                    </div>
+
+                    {/* Action Button - Check In or Cancel */}
+                    {activeTab === 'upcoming' && (
+                      isActive ? (
+                        <button
+                          onClick={() => {
+                            // Handle check in
+                          }}
+                          className="w-full py-3 rounded-xl font-bold text-white transition flex items-center justify-center gap-2"
+                          style={{ backgroundColor: 'var(--color-success)' }}
+                        >
+                          <Check size={20} weight="bold" />
+                          Check In Now
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => handleCancel(booking)}
+                          className="w-full py-3 rounded-xl font-bold text-white transition"
+                          style={{ backgroundColor: 'var(--color-error)' }}
+                        >
+                          Cancel Booking
+                        </button>
+                      )
+                    )}
                   </div>
                 </div>
               );
@@ -341,6 +519,15 @@ export default function BookingsPage() {
           </div>
         )}
       </div>
+      
+      {/* Invite Modal */}
+      {selectedBooking && (
+        <InviteModal
+          isOpen={showInviteModal}
+          onClose={() => setShowInviteModal(false)}
+          booking={selectedBooking}
+        />
+      )}
     </div>
   );
 }

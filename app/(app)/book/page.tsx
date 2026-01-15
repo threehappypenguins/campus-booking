@@ -255,6 +255,14 @@ function NewBookingPageContent() {
       return;
     }
 
+    // Check if user is logged in
+    const userId = typeof window !== 'undefined' ? sessionStorage.getItem('user_id') : null;
+    if (!userId) {
+      alert('Please log in to create a booking.');
+      router.push('/login?returnUrl=' + encodeURIComponent(window.location.pathname + window.location.search));
+      return;
+    }
+
     // Validate that booking is not in the past
     // Allow booking if start time is within the current 30-minute block
     const startDateTime = new Date(`${date}T${startTime}:00`);
@@ -289,8 +297,7 @@ function NewBookingPageContent() {
           endTime: endDateTime.toISOString(),
           bookingType: 'workstation',
           title: `Booking for ${roomDetails?.room_number}`,
-          // TODO: Get userId from authentication when auth is implemented
-          userId: null, // Will use placeholder for now
+          userId,
         }),
       });
 
@@ -320,6 +327,14 @@ function NewBookingPageContent() {
 
   const handleBookPrivate = async () => {
     if (!roomId || !date || !startTime || !endTime || !availability?.canBookPrivate || creatingBooking) {
+      return;
+    }
+
+    // Check if user is logged in
+    const userId = typeof window !== 'undefined' ? sessionStorage.getItem('user_id') : null;
+    if (!userId) {
+      alert('Please log in to create a booking.');
+      router.push('/login?returnUrl=' + encodeURIComponent(window.location.pathname + window.location.search));
       return;
     }
 
@@ -357,8 +372,7 @@ function NewBookingPageContent() {
           endTime: endDateTime.toISOString(),
           bookingType: 'entire_room',
           title: `Private booking for ${roomDetails?.room_number}`,
-          // TODO: Get userId from authentication when auth is implemented
-          userId: null, // Will use placeholder for now
+          userId,
         }),
       });
 

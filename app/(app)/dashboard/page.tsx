@@ -9,14 +9,24 @@ import { useCurrentUser } from '@/app/hooks/useAuth';
 
 
 interface Room {
+    id: string;
     room_number: string;
+    capacity?: number | null;
+    category?: string;
     floor?: string | number;
+    wing?: {
+        id: number;
+        name: string;
+        floor: number;
+    } | null;
 }
 
 interface Booking {
     id: string | number;
     start_time: string;
     end_time: string;
+    booking_type?: 'workstation' | 'entire_room';
+    workstations_booked?: number | null;
     room: Room;
 }
 
@@ -24,6 +34,7 @@ interface BookingsApiResponse {
     success: boolean;
     data: {
         upcoming: Booking[];
+        past: Booking[];
     };
 }
 
@@ -169,19 +180,36 @@ export default function DashboardPage(){
 
     const fetchBookings = async (): Promise<void> => {
         try {
-            const response = await fetch('/api/bookings?sample=true');
+            // Get user ID from sessionStorage
+            const userId = typeof window !== 'undefined' ? sessionStorage.getItem('user_id') : null;
+            
+            if (!userId) {
+                setLoading(false);
+                return;
+            }
+
+            const response = await fetch(`/api/bookings?userId=${encodeURIComponent(userId)}`);
             const result: BookingsApiResponse = await response.json();
 
-            if (result.success && result.data.upcoming) {
+            if (result.success && result.data) {
+                const now = new Date();
                 const active: Booking[] = [];
                 const upcoming: Booking[] = [];
 
-                result.data.upcoming.forEach(booking => {
-                    //for testing the first booking is active the rest are upcoming
-                    if (active.length === 0) {
-                        active.push(booking);
-                    } else {
-                        upcoming.push(booking);
+                // Process upcoming bookings from the API response (past are not shown on dashboard)
+                const allBookings = [...(result.data.upcoming || [])];
+
+                // Separate active (currently happening) from upcoming (future)
+                allBookings.forEach((booking: any) => {
+                    const startTime = new Date(booking.start_time);
+                    const endTime = new Date(booking.end_time);
+                    
+                    // Active: started but not ended yet
+                    if (startTime <= now && endTime > now) {
+                        active.push(booking as Booking);
+                    } else if (startTime > now) {
+                        // Upcoming: hasn't started yet
+                        upcoming.push(booking as Booking);
                     }
                 });
 
@@ -213,6 +241,37 @@ export default function DashboardPage(){
         });
     };
 
+    const calculateDuration = (startTime: string, endTime: string): string => {
+        const start = new Date(startTime);
+        const end = new Date(endTime);
+        const diffMs = end.getTime() - start.getTime();
+        const diffHours = diffMs / (1000 * 60 * 60);
+        
+        if (diffHours < 1) {
+            return `${Math.round(diffHours * 60)} minutes`;
+        } else if (diffHours === 1) {
+            return '1 hour';
+        } else {
+            return `${diffHours.toFixed(1)} hours`;
+        }
+    };
+
+    const getBookingTypeLabel = (bookingType?: string): string => {
+        return bookingType === 'entire_room' ? 'Full Room' : 'Workstation';
+    };
+
+    const getCategoryLabel = (category?: string): string => {
+        if (!category) return 'Room';
+        const categoryMap: { [key: string]: string } = {
+            'classroom': 'Classroom',
+            'lab': 'Lab',
+            'study_space': 'Study Space',
+            'office': 'Office',
+            'washroom': 'Washroom'
+        };
+        return categoryMap[category] || category.charAt(0).toUpperCase() + category.slice(1);
+    };
+
     const handleSeeOnMapClick = (booking: Booking) => {
         const roomNumber = booking.room.room_number;
         router.push(`/locate-room?room=${encodeURIComponent(roomNumber)}`);
@@ -223,13 +282,13 @@ export default function DashboardPage(){
         const formattedDate = bookingDate.toISOString().split('T')[0];
         
         setSelectedBooking({
-            roomId: booking.room.room_number,
+            roomId: booking.room.id,
             roomNumber: booking.room.room_number,
             date: formattedDate,
             startTime: formatTime(booking.start_time),
             endTime: formatTime(booking.end_time),
-            wing: 'D-Wing',
-            floor: booking.room.floor || 1
+            wing: booking.room.wing?.name || 'Unknown',
+            floor: booking.room.wing?.floor || 1
         });
         setShowInviteModal(true);
     };
@@ -500,6 +559,13 @@ export default function DashboardPage(){
                                         const startTime = formatTime(booking.start_time);
                                         const endTime = formatTime(booking.end_time);
                                         const bookingDate = new Date(booking.start_time);
+                                        const duration = calculateDuration(booking.start_time, booking.end_time);
+                                        const bookingTypeLabel = getBookingTypeLabel(booking.booking_type);
+                                        const categoryLabel = getCategoryLabel(booking.room.category);
+                                        const workstationsBooked = booking.workstations_booked || 0;
+                                        const capacity = booking.room.capacity || 0;
+                                        const wingName = booking.room.wing?.name || 'Unknown';
+                                        const floor = booking.room.wing?.floor || 'Unknown';
 
                                         return (
                                             <div
@@ -547,7 +613,7 @@ export default function DashboardPage(){
                                                             </h3>
                                                             <div className="flex items-center gap-1 text-sm" style={{ color: 'var(--color-text-muted)' }}>
                                                                 <MapPin size={14} weight="fill" />
-                                                                <span>IT Campus • Floor {booking.room.floor || '1'}</span>
+                                                                <span>IT Campus • {wingName} • Floor {floor}</span>
                                                             </div>
                                                             <span
                                                                 className="inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold"
@@ -556,7 +622,7 @@ export default function DashboardPage(){
                                                                     color: '#E67E00',
                                                                 }}
                                                             >
-                                                                Full Room
+                                                                {bookingTypeLabel}
                                                             </span>
                                                         </div>
                                                     </div>
@@ -576,7 +642,7 @@ export default function DashboardPage(){
                                                                 Duration
                                                             </div>
                                                             <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
-                                                                2 hours
+                                                                {duration}
                                                             </div>
                                                         </div>
                                                         <div>
@@ -585,7 +651,7 @@ export default function DashboardPage(){
                                                             </div>
                                                             <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
                                                                 <Users size={14} weight="fill" />
-                                                                1/8 booked
+                                                                {capacity > 0 ? `${workstationsBooked}/${capacity} booked` : 'N/A'}
                                                             </div>
                                                         </div>
                                                         <div>
@@ -593,8 +659,8 @@ export default function DashboardPage(){
                                                                 Room Type
                                                             </div>
                                                             <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
-                                                                <Users size={14} weight="fill" />
-                                                                Study Room
+                                                                <Book size={14} weight="fill" />
+                                                                {categoryLabel}
                                                             </div>
                                                         </div>
                                                     </div>
@@ -649,6 +715,13 @@ export default function DashboardPage(){
                                         const startTime = formatTime(booking.start_time);
                                         const endTime = formatTime(booking.end_time);
                                         const bookingDate = new Date(booking.start_time);
+                                        const duration = calculateDuration(booking.start_time, booking.end_time);
+                                        const bookingTypeLabel = getBookingTypeLabel(booking.booking_type);
+                                        const categoryLabel = getCategoryLabel(booking.room.category);
+                                        const workstationsBooked = booking.workstations_booked || 0;
+                                        const capacity = booking.room.capacity || 0;
+                                        const wingName = booking.room.wing?.name || 'Unknown';
+                                        const floor = booking.room.wing?.floor || 'Unknown';
 
                                         return (
                                             <div
@@ -695,7 +768,7 @@ export default function DashboardPage(){
                                                             </h3>
                                                             <div className="flex items-center gap-1 text-sm" style={{ color: 'var(--color-text-muted)' }}>
                                                                 <MapPin size={14} weight="fill" />
-                                                                <span>IT Campus • Floor {booking.room.floor || '1'}</span>
+                                                                <span>IT Campus • {wingName} • Floor {floor}</span>
                                                             </div>
                                                             <span
                                                                 className="inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold"
@@ -704,7 +777,7 @@ export default function DashboardPage(){
                                                                     color: '#E67E00',
                                                                 }}
                                                             >
-                                                                Full Room
+                                                                {bookingTypeLabel}
                                                             </span>
                                                         </div>
                                                     </div>
@@ -724,7 +797,7 @@ export default function DashboardPage(){
                                                                 Duration
                                                             </div>
                                                             <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
-                                                                1.5 hours
+                                                                {duration}
                                                             </div>
                                                         </div>
                                                         <div>
@@ -733,7 +806,7 @@ export default function DashboardPage(){
                                                             </div>
                                                             <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
                                                                 <Users size={14} weight="fill" />
-                                                                1/4 booked
+                                                                {capacity > 0 ? `${workstationsBooked}/${capacity} booked` : 'N/A'}
                                                             </div>
                                                         </div>
                                                         <div>
@@ -742,7 +815,7 @@ export default function DashboardPage(){
                                                             </div>
                                                             <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
                                                                 <Book size={14} weight="fill" />
-                                                                Quiet Room
+                                                                {categoryLabel}
                                                             </div>
                                                         </div>
                                                     </div>

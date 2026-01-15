@@ -3,13 +3,17 @@ import { supabase } from '@/lib/supabase';
 
 export interface Booking {
   id: string;
-  title: string;
+  title?: string; // Optional since title column was removed
   status: 'active' | 'cancelled' | 'completed';
+  booking_type?: 'workstation' | 'entire_room';
+  workstations_booked?: number | null;
   start_time: string;
   end_time: string;
   room: {
     id: string;
     room_number: string;
+    capacity?: number | null;
+    category?: string;
     wing: {
       id: number;
       name: string;
@@ -135,37 +139,35 @@ function getSampleBookings(): { upcoming: Booking[]; past: Booking[] } {
 
 export async function GET(request: NextRequest) {
   try {
-    // TODO: Get user_id from authentication when auth is implemented
-    // For now, we'll fetch all bookings. In production, filter by auth.uid()
     const searchParams = request.nextUrl.searchParams;
-    const userId = searchParams.get('userId'); // Optional for now
-    const useSample = searchParams.get('sample') === 'true'; // Force sample data
+    const userId = searchParams.get('userId');
 
-    // If sample data is requested, return it immediately
-    if (useSample) {
-      const sampleData = getSampleBookings();
-      return NextResponse.json({
-        success: true,
-        data: sampleData,
-        counts: {
-          upcoming: sampleData.upcoming.length,
-          past: sampleData.past.length,
+    // Require userId - return error if not provided
+    if (!userId) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'User ID is required. Please log in to view your bookings.',
         },
-      });
+        { status: 400 }
+      );
     }
 
     // Build the query
-    let query = supabase
+    const query = supabase
       .from('bookings')
       .select(`
         id,
-        title,
         status,
+        booking_type,
+        workstations_booked,
         start_time,
         end_time,
         room:rooms!inner (
           id,
           room_number,
+          capacity,
+          category,
           wing:wings (
             id,
             name,
@@ -173,30 +175,22 @@ export async function GET(request: NextRequest) {
           )
         )
       `)
+      .eq('user_id', userId)
+      .eq('status', 'active')
       .order('start_time', { ascending: true });
-
-    // Filter by user if provided
-    if (userId) {
-      query = query.eq('user_id', userId);
-    }
-
-    // Only get active bookings for upcoming/past separation
-    query = query.eq('status', 'active');
 
     const { data, error } = await query;
 
-    // If there's an error or no data, return sample data for development
-    if (error || !data || data.length === 0) {
-      console.log('Using sample bookings data (database error or no bookings found)');
-      const sampleData = getSampleBookings();
-      return NextResponse.json({
-        success: true,
-        data: sampleData,
-        counts: {
-          upcoming: sampleData.upcoming.length,
-          past: sampleData.past.length,
+    if (error) {
+      console.error('Error fetching bookings:', error);
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Failed to fetch bookings',
+          error: error.message,
         },
-      });
+        { status: 500 }
+      );
     }
 
     // Separate upcoming and past bookings
@@ -204,38 +198,31 @@ export async function GET(request: NextRequest) {
     const upcoming: Booking[] = [];
     const past: Booking[] = [];
 
-    data.forEach((booking: any) => {
-      const startTime = new Date(booking.start_time);
-      const bookingData: Booking = {
-        id: booking.id,
-        title: booking.title,
-        status: booking.status,
-        start_time: booking.start_time,
-        end_time: booking.end_time,
-        room: {
-          id: booking.room.id,
-          room_number: booking.room.room_number,
-          wing: booking.room.wing,
-        },
-      };
+    if (data && data.length > 0) {
+      data.forEach((booking: any) => {
+        const startTime = new Date(booking.start_time);
+        const bookingData: Booking = {
+          id: booking.id,
+          title: booking.title || undefined, // Handle missing title
+          status: booking.status,
+          booking_type: booking.booking_type,
+          workstations_booked: booking.workstations_booked,
+          start_time: booking.start_time,
+          end_time: booking.end_time,
+          room: {
+            id: booking.room.id,
+            room_number: booking.room.room_number,
+            capacity: booking.room.capacity,
+            category: booking.room.category,
+            wing: booking.room.wing,
+          },
+        };
 
-      if (startTime >= now) {
-        upcoming.push(bookingData);
-      } else {
-        past.push(bookingData);
-      }
-    });
-
-    // If no bookings found after processing, use sample data
-    if (upcoming.length === 0 && past.length === 0) {
-      const sampleData = getSampleBookings();
-      return NextResponse.json({
-        success: true,
-        data: sampleData,
-        counts: {
-          upcoming: sampleData.upcoming.length,
-          past: sampleData.past.length,
-        },
+        if (startTime >= now) {
+          upcoming.push(bookingData);
+        } else {
+          past.push(bookingData);
+        }
       });
     }
 
@@ -260,23 +247,21 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Unexpected error:', error);
-    // Return sample data on error so the page still works
-    const sampleData = getSampleBookings();
-    return NextResponse.json({
-      success: true,
-      data: sampleData,
-      counts: {
-        upcoming: sampleData.upcoming.length,
-        past: sampleData.past.length,
+    return NextResponse.json(
+      {
+        success: false,
+        message: 'An unexpected error occurred',
+        error: error instanceof Error ? error.message : 'Unknown error',
       },
-    });
+      { status: 500 }
+    );
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { roomId, startTime, endTime, bookingType, title, userId } = body;
+    const { roomId, startTime, endTime, bookingType, userId } = body;
 
     // Validate required fields
     if (!roomId || !startTime || !endTime || !bookingType) {
@@ -373,7 +358,6 @@ export async function POST(request: NextRequest) {
         start_time: startDateTime.toISOString(),
         end_time: endDateTime.toISOString(),
         booking_type: bookingType,
-        title: title || 'Student Booking',
         status: 'active',
         workstations_booked: bookingType === 'entire_room' ? null : 1, // Will be set by trigger for entire_room
       })
