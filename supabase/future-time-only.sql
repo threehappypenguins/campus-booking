@@ -5,12 +5,24 @@
 -- 1. Create the Function
 CREATE OR REPLACE FUNCTION check_future_booking()
 RETURNS TRIGGER AS $$
+DECLARE
+  current_time TIMESTAMPTZ;
+  rounded_time TIMESTAMPTZ;
+  current_minutes INTEGER;
+  rounded_minutes INTEGER;
 BEGIN
-  -- Check if the booking tries to start in the past
-  -- We add a tiny 1-minute buffer (interval '1 minute') to account for 
-  -- slight server latency or slow clicks.
-  IF NEW.start_time < (NOW() - interval '1 minute') THEN
-    RAISE EXCEPTION 'You cannot create a booking in the past.';
+  -- Allow booking if start time is within the current 30-minute block
+  -- This allows booking a block that has already started (e.g., at 11:05, can book 11:00-12:00)
+  current_time := NOW();
+  current_minutes := EXTRACT(MINUTE FROM current_time)::INTEGER;
+  rounded_minutes := (current_minutes / 30) * 30; -- Round down to nearest 30 minutes
+  
+  -- Create rounded time by setting minutes to rounded value and seconds/milliseconds to 0
+  rounded_time := date_trunc('hour', current_time) + (rounded_minutes || ' minutes')::INTERVAL;
+  
+  -- Allow booking if start time is at or after the current 30-minute block
+  IF NEW.start_time < rounded_time THEN
+    RAISE EXCEPTION 'You cannot create a booking in the past. Please select a current or future time slot.';
   END IF;
 
   RETURN NEW;
