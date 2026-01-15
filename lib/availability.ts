@@ -70,13 +70,14 @@ export async function isTimeSlotAvailable(
 ): Promise<boolean> {
   const dayOfWeek = getDayOfWeek(date);
   
-  // Check if building is open on this day
-  if (!BUILDING_HOURS.daysOpen.includes(dayOfWeek)) {
-    return false;
+  // Get building hours for this day
+  const hours = BUILDING_HOURS.getHours(dayOfWeek);
+  if (!hours) {
+    return false; // Building is closed
   }
 
   // Check if within building hours
-  if (startTime < BUILDING_HOURS.start || endTime > BUILDING_HOURS.end) {
+  if (startTime < hours.start || endTime > hours.end) {
     return false;
   }
 
@@ -97,7 +98,7 @@ export async function isTimeSlotAvailable(
     const preClassStart = addMinutes(cls.start, -30);
     const preClassEnd = cls.start;
     // Only block if the pre-class period is valid (not before building hours)
-    if (preClassStart >= BUILDING_HOURS.start && timeOverlaps(startTime, endTime, preClassStart, preClassEnd)) {
+    if (preClassStart >= hours.start && timeOverlaps(startTime, endTime, preClassStart, preClassEnd)) {
       return false;
     }
   }
@@ -126,9 +127,10 @@ export async function calculateAvailableSlots(
 ): Promise<TimeSlot[]> {
   const dayOfWeek = getDayOfWeek(date);
   
-  // Check if building is open on this day
-  if (!BUILDING_HOURS.daysOpen.includes(dayOfWeek)) {
-    return [];
+  // Get building hours for this day
+  const hours = BUILDING_HOURS.getHours(dayOfWeek);
+  if (!hours) {
+    return []; // Building is closed
   }
 
   const scheduledClasses = getScheduledClassesForDate(room, date);
@@ -139,7 +141,7 @@ export async function calculateAvailableSlots(
     .map(cls => {
       const preClassStart = addMinutes(cls.start, -30);
       // Only add pre-class slot if it's within building hours
-      if (preClassStart >= BUILDING_HOURS.start) {
+      if (preClassStart >= hours.start) {
         return { start: preClassStart, end: cls.start };
       }
       return null;
@@ -151,8 +153,8 @@ export async function calculateAvailableSlots(
     a.start.localeCompare(b.start)
   );
 
-  const buildingOpenTime = BUILDING_HOURS.start;
-  const buildingCloseTime = BUILDING_HOURS.end;
+  const buildingOpenTime = hours.start;
+  const buildingCloseTime = hours.end;
 
   // If filtering by specific time slot, check if that slot is available
   if (filterStartTime && filterEndTime) {
@@ -259,12 +261,18 @@ export function has0830Class(room: string, date: string): boolean {
 
 // Get all pre-class blocking slots (30 minutes before each class) for a room on a date
 export function getPreClassBlockingSlots(room: string, date: string): TimeSlot[] {
+  const dayOfWeek = getDayOfWeek(date);
+  const hours = BUILDING_HOURS.getHours(dayOfWeek);
+  if (!hours) {
+    return []; // Building is closed
+  }
+  
   const scheduledClasses = getScheduledClassesForDate(room, date);
   return scheduledClasses
     .map(cls => {
       const preClassStart = addMinutes(cls.start, -30);
       // Only add pre-class slot if it's within building hours
-      if (preClassStart >= BUILDING_HOURS.start) {
+      if (preClassStart >= hours.start) {
         return { start: preClassStart, end: cls.start };
       }
       return null;
