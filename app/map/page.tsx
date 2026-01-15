@@ -5,6 +5,7 @@ import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { House, Clock, Calendar, CaretDown, CaretUp, X } from 'phosphor-react';
 import { isTimeSlotAvailable, getScheduledClassesForDate, timeOverlaps, getDayOfWeek } from '@/lib/availability';
 import { BUILDING_HOURS } from '@/lib/types';
+import { fetchWithAuth } from '@/lib/api';
 
 type ClassroomStatus = 'available' | 'in-progress';
 
@@ -248,7 +249,7 @@ function InteractiveMapPageContent() {
 
     const fetchRooms = async () => {
       try {
-        const response = await fetch(`/api/classrooms?wing=${wing}`);
+        const response = await fetchWithAuth(`/api/classrooms?wing=${wing}`);
         const data = await response.json();
 
         if (data.success) {
@@ -1120,3 +1121,4 @@ export default function InteractiveMapPage() {
     </Suspense>
   );
 }
+

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { getAuthenticatedClient } from '@/lib/supabaseServer';
 
 export interface Booking {
   id: string;
@@ -26,8 +26,13 @@ export interface Booking {
 
 export async function GET(request: NextRequest) {
   try {
-    const searchParams = request.nextUrl.searchParams;
-    const userId = searchParams.get('userId'); // Optional for now
+    const { supabase, user, error: authError } = await getAuthenticatedClient(request);
+    if (!supabase || !user) {
+      return NextResponse.json(
+        { success: false, message: authError || 'Unauthorized' },
+        { status: 401 }
+      );
+    }
 
     // Build the query
     let query = supabase
@@ -56,23 +61,21 @@ export async function GET(request: NextRequest) {
       `)
       .order('start_time', { ascending: true });
 
-    // Filter by user if provided
-    if (userId) {
-      query = query.eq('user_id', userId);
-    }
+    // Only return bookings for the authenticated user
+    query = query.eq('user_id', user.id);
 
     // Only get active bookings for upcoming/past separation
     query = query.eq('status', 'active');
 
-    const { data, error } = await query;
+    const { data, error: queryError } = await query;
 
-    if (error) {
-      console.error('Error fetching bookings:', error);
+    if (queryError) {
+      console.error('Error fetching bookings:', queryError);
       return NextResponse.json(
         {
           success: false,
           message: 'Failed to fetch bookings',
-          error: error.message,
+          error: queryError.message,
         },
         { status: 500 }
       );
@@ -161,8 +164,16 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const { supabase, user, error: authError } = await getAuthenticatedClient(request);
+    if (!supabase || !user) {
+      return NextResponse.json(
+        { success: false, message: authError || 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
     const body = await request.json();
-    const { roomId, startTime, endTime, bookingType, title, userId } = body;
+    const { roomId, startTime, endTime, bookingType, title } = body;
 
     // Validate required fields
     if (!roomId || !startTime || !endTime || !bookingType) {
@@ -184,33 +195,6 @@ export async function POST(request: NextRequest) {
         },
         { status: 400 }
       );
-    }
-
-    // Get user_id - try to use provided userId, or get first available user for development
-    let finalUserId = userId;
-    
-    if (!finalUserId) {
-      // For development: try to get the first user from profiles table
-      // This is a temporary workaround until authentication is implemented
-      const { data: profiles, error: profileError } = await supabase
-        .from('profiles')
-        .select('id')
-        .limit(1)
-        .single();
-      
-      if (profileError || !profiles) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: 'User authentication required. Please log in to create a booking. No test users found in database.',
-            error: 'No valid user_id available. Authentication must be implemented.',
-          },
-          { status: 401 }
-        );
-      }
-      
-      finalUserId = profiles.id;
-      console.log('Using test user_id for development:', finalUserId);
     }
 
     // Convert times to ISO format
@@ -251,11 +235,11 @@ export async function POST(request: NextRequest) {
     }
 
     // Create the booking
-    const { data, error } = await supabase
+    const { data, error: insertError } = await supabase
       .from('bookings')
       .insert({
         room_id: roomId,
-        user_id: finalUserId,
+        user_id: user.id,
         start_time: startDateTime.toISOString(),
         end_time: endDateTime.toISOString(),
         booking_type: bookingType,
@@ -266,12 +250,12 @@ export async function POST(request: NextRequest) {
       .select()
       .single();
 
-    if (error) {
-      console.error('Error creating booking:', error);
-      console.error('Error details:', JSON.stringify(error, null, 2));
+    if (insertError) {
+      console.error('Error creating booking:', insertError);
+      console.error('Error details:', JSON.stringify(insertError, null, 2));
       
       // Handle foreign key constraint errors (user_id doesn't exist)
-      if (error.message?.includes('foreign key') || error.message?.includes('user_id') || error.code === '23503') {
+      if (insertError.message?.includes('foreign key') || insertError.message?.includes('user_id') || insertError.code === '23503') {
         return NextResponse.json(
           {
             success: false,
@@ -283,7 +267,7 @@ export async function POST(request: NextRequest) {
       }
       
       // Handle specific database constraint errors
-      if (error.message?.includes('Cannot book entire room')) {
+      if (insertError.message?.includes('Cannot book entire room')) {
         return NextResponse.json(
           {
             success: false,
@@ -293,7 +277,7 @@ export async function POST(request: NextRequest) {
         );
       }
       
-      if (error.message?.includes('available workstations')) {
+      if (insertError.message?.includes('available workstations')) {
         return NextResponse.json(
           {
             success: false,
@@ -303,11 +287,11 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (error.message?.includes('past')) {
+      if (insertError.message?.includes('past')) {
         return NextResponse.json(
           {
             success: false,
-            message: error.message,
+            message: insertError.message,
           },
           { status: 400 }
         );
@@ -317,8 +301,8 @@ export async function POST(request: NextRequest) {
         {
           success: false,
           message: 'Failed to create booking',
-          error: error.message || JSON.stringify(error),
-          errorCode: error.code,
+          error: insertError.message || JSON.stringify(insertError),
+          errorCode: insertError.code,
         },
         { status: 500 }
       );

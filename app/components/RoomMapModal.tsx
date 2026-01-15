@@ -574,3 +574,4 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
     </>
   );
 }
+

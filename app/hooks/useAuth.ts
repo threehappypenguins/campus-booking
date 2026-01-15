@@ -4,30 +4,58 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { getCurrentUser, type UserSession } from '@/lib/auth';
+import type { User } from '@supabase/supabase-js';
+import { supabase } from '@/lib/supabase';
 
 /**
  * Hook to protect routes and get current user
  * Automatically redirects to login if not authenticated
  */
-export function useAuth(options: { redirectIfNotAuth?: boolean } = {}) {
-  const { redirectIfNotAuth = true } = options;
+export function useAuth(options: { redirectIfNotAuth?: boolean; skip?: boolean } = {}) {
+  const { redirectIfNotAuth = true, skip = false } = options;
   const router = useRouter();
   const pathname = usePathname();
-  const [user, setUser] = useState<UserSession | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const currentUser = getCurrentUser();
-    
-    if (!currentUser && redirectIfNotAuth) {
-      // Redirect to login with return URL
-      router.push(`/login?returnUrl=${encodeURIComponent(pathname)}`);
-    } else {
-      setUser(currentUser);
+    let isMounted = true;
+
+    if (skip) {
+      setUser(null);
       setIsLoading(false);
+      return;
     }
-  }, [pathname, router, redirectIfNotAuth]);
+
+    const loadSession = async () => {
+      const { data, error } = await supabase.auth.getSession();
+      if (!isMounted) return;
+
+      if (error) {
+        console.error('Failed to load session:', error);
+      }
+
+      const sessionUser = data.session?.user ?? null;
+      setUser(sessionUser);
+      setIsLoading(false);
+
+      if (!sessionUser && redirectIfNotAuth) {
+        router.push(`/login?returnUrl=${encodeURIComponent(pathname)}`);
+      }
+    };
+
+    loadSession();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!isMounted) return;
+      setUser(session?.user ?? null);
+    });
+
+    return () => {
+      isMounted = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, [pathname, redirectIfNotAuth, router, skip]);
 
   return { user, isLoading, isAuthenticated: !!user };
 }
@@ -36,10 +64,28 @@ export function useAuth(options: { redirectIfNotAuth?: boolean } = {}) {
  * Simpler hook that just gets the current user without redirecting
  */
 export function useCurrentUser() {
-  const [user, setUser] = useState<UserSession | null>(null);
+  const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
-    setUser(getCurrentUser());
+    let isMounted = true;
+
+    const loadUser = async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!isMounted) return;
+      setUser(data.session?.user ?? null);
+    };
+
+    loadUser();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!isMounted) return;
+      setUser(session?.user ?? null);
+    });
+
+    return () => {
+      isMounted = false;
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
   return user;

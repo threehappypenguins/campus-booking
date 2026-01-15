@@ -3,6 +3,7 @@ import { Nunito } from "next/font/google";
 
 
 import "./globals.css";
+import AuthLayout from "@/app/components/AuthLayout";
 
 
 const nunito = Nunito({
@@ -60,7 +61,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${nunito.variable} antialiased`}>
-        {children}
+        <AuthLayout>{children}</AuthLayout>
       </body>
 
     </html>

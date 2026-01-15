@@ -1,12 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { getAuthenticatedClient } from '@/lib/supabaseServer';
 import { TimeSlot, BUILDING_HOURS } from '@/lib/types';
 import { calculateAvailableSlots, addMinutes } from '@/lib/availability';
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 interface SearchResult {
   id: string;
@@ -27,6 +22,14 @@ interface SearchResult {
 }
 
 export async function GET(request: NextRequest) {
+  const { supabase, user, error: authError } = await getAuthenticatedClient(request);
+  if (!supabase || !user) {
+    return NextResponse.json(
+      { success: false, message: authError || 'Unauthorized' },
+      { status: 401 }
+    );
+  }
+
   const searchParams = request.nextUrl.searchParams;
   const date = searchParams.get('date'); // YYYY-MM-DD
   const startTime = searchParams.get('startTime'); // HH:mm (optional)
@@ -139,10 +142,10 @@ export async function GET(request: NextRequest) {
       query = query.eq('has_projector', true);
     }
 
-    const { data: rooms, error } = await query.order('room_number', { ascending: true });
+    const { data: rooms, error: roomsError } = await query.order('room_number', { ascending: true });
 
-    if (error) {
-      console.error('Supabase error:', error);
+    if (roomsError) {
+      console.error('Supabase error:', roomsError);
       return NextResponse.json(
         {
           success: false,
