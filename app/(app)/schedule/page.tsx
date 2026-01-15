@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { House, Calendar } from 'phosphor-react';
 import { TimeSlot } from '@/lib/types';
 import { BUILDING_HOURS } from '@/lib/types';
-import { timeOverlaps, addMinutes, getPreClassBlockingSlots } from '@/lib/availability';
+import { timeOverlaps, addMinutes } from '@/lib/availability';
 
 const WINGS = ['A-Wing', 'B-Wing', 'C-Wing', 'D-Wing'] as const;
 const AVAILABLE_WINGS = ['D-Wing'] as const;
@@ -267,16 +267,14 @@ function SchedulePageContent() {
       }
     }
 
-    // Check if this time slot overlaps with any pre-class blocking period (30 min before classes)
-    // Temporarily commented out to debug
-    /*
-    const preClassSlots = getPreClassBlockingSlots(room, date);
-    for (const preClassSlot of preClassSlots) {
-      if (timeOverlaps(timeSlot, slotEnd, preClassSlot.start, preClassSlot.end)) {
-        return { state: 'unavailable', isPast };
+    // Check if this is 8:00-8:30 AM and there's an 8:30 AM class
+    if (timeSlot === '08:00') {
+      for (const classSlot of classes) {
+        if (classSlot.start === '08:30') {
+          return { state: 'unavailable', isPast };
+        }
       }
     }
-    */
 
     // Check if within building hours
     if (timeSlot < BUILDING_HOURS.start || slotEnd > BUILDING_HOURS.end) {
@@ -361,7 +359,7 @@ function SchedulePageContent() {
                   ? 'Booking'
                   : isUnavailable
                   ? 'Unavailable'
-                  : `Available: ${formatTime12Hour(timeSlot)} - ${formatTime12Hour(add30Minutes(timeSlot))}`
+                  : 'Available'
               }
             >
               <div className="w-full h-full" style={{ minHeight: '38px' }}></div>
