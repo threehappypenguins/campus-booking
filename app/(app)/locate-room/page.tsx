@@ -13,34 +13,81 @@ function RoomDetailsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const roomId = searchParams.get('room') || '';
-  
+
   const [svgContent, setSvgContent] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
+  const [isMapReady, setIsMapReady] = useState(false);
+
   // Pan and zoom state
   const [scale, setScale] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  
+
   const containerRef = useRef<HTMLDivElement>(null);
   const svgContainerRef = useRef<HTMLDivElement>(null);
+  const hasCenteredRef = useRef(false);
 
   // Parse room ID to get wing and floor
   const getRoomDetails = (room: string) => {
     if (!room) return { wing: '', floor: '', floorNum: null };
-    
+
     const wingLetter = room.charAt(0);
     const floorDigit = parseInt(room.charAt(1));
-    
+
     const wing = `${wingLetter}-Wing`;
     const floor = `Level ${floorDigit}`;
-    
+
     return { wing, floor, floorNum: floorDigit };
   };
 
   const { wing, floor, floorNum } = getRoomDetails(roomId);
+
+
+
+  // center the map based on the room selected
+  const centerOnRoom = (roomId: string) => {
+    const classroom = document.getElementById(roomId.toLowerCase());
+    const container = containerRef.current;
+
+    if (!classroom || !container) {
+      console.log('Could not find classroom or container');
+      return;
+    }
+
+    try {
+      // Get the room's position on screen
+      const roomRect = classroom.getBoundingClientRect();
+      const containerRect = container.getBoundingClientRect();
+
+      // Calculate center points
+      const roomCenterX = roomRect.left + roomRect.width / 2;
+      const roomCenterY = roomRect.top + roomRect.height / 2;
+      const containerCenterX = containerRect.left + containerRect.width / 2;
+      const containerCenterY = containerRect.top + containerRect.height / 2;
+
+      // Calculate how much we need to move
+      const deltaX = containerCenterX - roomCenterX;
+      const deltaY = containerCenterY - roomCenterY;
+
+      // Set zoom first
+      const initialZoom = 1;
+      setScale(initialZoom);
+
+      // Apply the offset
+      // We need to account for current position when setting new position
+      setPosition({
+        x: deltaX,
+        y: deltaY
+      });
+
+      console.log('✓ Centered on room', roomId, { deltaX, deltaY });
+    } catch (error) {
+      console.error('Error centering on room:', error);
+    }
+  };
+
 
   // Fetch SVG when component mounts
   useEffect(() => {
@@ -51,10 +98,10 @@ function RoomDetailsPageContent() {
 
     setLoading(true);
     setError(null);
-    
+
     const svgPath = `/d-wing-${floorNum}.svg`;
     console.log('🔍 Fetching SVG:', svgPath);
-    
+
     fetch(svgPath)
       .then(response => {
         console.log('📡 SVG fetch response:', response.ok);
@@ -91,7 +138,7 @@ function RoomDetailsPageContent() {
     };
   }, []);
 
-    // Memoize the SVG HTML object
+  // Memoize the SVG HTML object
   const svgHtml = useMemo(() => {
     return svgContent ? { __html: svgContent } : { __html: '' };
   }, [svgContent]);
@@ -107,19 +154,19 @@ function RoomDetailsPageContent() {
         return false;
       }
 
-      const color =  {
-          fill: 'rgba(59, 130, 246, 0.25)',
-          stroke: 'rgba(59, 130, 246, 1)',
-          hover: 'rgba(59, 130, 246, 0.7)'
-        };
-      
+      const color = {
+        fill: 'rgba(59, 130, 246, 0.25)',
+        stroke: 'rgba(59, 130, 246, 1)',
+        hover: 'rgba(59, 130, 246, 0.7)'
+      };
+
       // Apply highlighted styles
       classroom.style.fill = color.fill;
       classroom.style.stroke = color.stroke;
       classroom.style.strokeWidth = '1';
       classroom.style.transition = 'fill 0.2s ease';
       classroom.style.filter = 'drop-shadow(0 0 8px rgba(59, 130, 246, 0.6))';
-      
+
       console.log(`✓ Applied highlight to ${id}`);
       return true;
     };
@@ -163,6 +210,93 @@ function RoomDetailsPageContent() {
     }
   }, [svgContent, roomId]);
 
+  //after svg is rendered center and zoom on the room
+  useEffect(() => {
+  if (!svgContent || !roomId || hasCenteredRef.current) return;
+
+  const classroom = document.getElementById(roomId.toLowerCase());
+  const container = containerRef.current;
+  const svgElement = svgContainerRef.current?.querySelector('svg');
+  
+  if (!classroom || !container || !svgElement) {
+    // Retry if not ready
+    const timer = setTimeout(() => {
+      // Force re-check by updating a dummy state or just return
+    }, 100);
+    return () => clearTimeout(timer);
+  }
+
+  hasCenteredRef.current = true;
+
+  // Calculate zoom to fit room with padding
+  const calculateZoomAndCenter = () => {
+    // Reset position and scale first to get accurate measurements
+    setPosition({ x: 0, y: 0 });
+    setScale(1);
+    
+    // Wait for reset to apply, then calculate
+    setTimeout(() => {
+      // Get container dimensions
+      const containerRect = container.getBoundingClientRect();
+      const containerWidth = containerRect.width;
+      const containerHeight = containerRect.height;
+      
+      // Get the room's screen dimensions at scale 1
+      const roomRect = classroom.getBoundingClientRect();
+      const roomWidth = roomRect.width;
+      const roomHeight = roomRect.height;
+      
+      // Add padding (20% on each side = 40% total, so we use 0.6 as the scale factor)
+      const paddingFactor = 0.6; // This means 20% padding on each side
+      
+      // Calculate the scale needed to fit the room with padding
+      const scaleX = (containerWidth * paddingFactor) / roomWidth;
+      const scaleY = (containerHeight * paddingFactor) / roomHeight;
+      
+      // Use the smaller scale to ensure the room fits completely
+      const calculatedZoom = Math.min(scaleX, scaleY, 4); // Cap at 4x zoom
+      const finalZoom = Math.max(calculatedZoom, 0.5); // Minimum 0.5x zoom
+      
+      // Set the zoom first
+      setScale(finalZoom);
+      
+      // Wait for zoom to apply, then calculate position
+      setTimeout(() => {
+        // Get the room's position after zoom
+        const roomRectAfterZoom = classroom.getBoundingClientRect();
+        const containerRectAfterZoom = container.getBoundingClientRect();
+        
+        // Calculate center points
+        const roomCenterX = roomRectAfterZoom.left + roomRectAfterZoom.width / 2;
+        const roomCenterY = roomRectAfterZoom.top + roomRectAfterZoom.height / 2;
+        const containerCenterX = containerRectAfterZoom.left + containerRectAfterZoom.width / 2;
+        const containerCenterY = containerRectAfterZoom.top + containerRectAfterZoom.height / 2;
+        
+        // Calculate offset needed to center the room
+        const deltaX = containerCenterX - roomCenterX;
+        const deltaY = containerCenterY - roomCenterY;
+        
+        setPosition({ 
+          x: deltaX, 
+          y: deltaY 
+        });
+
+        // Show the map after centering is complete
+        setTimeout(() => setIsMapReady(true), 150);
+      }, 100);
+    }, 50);
+  };
+
+  // Small delay to ensure SVG is fully rendered
+  setTimeout(calculateZoomAndCenter, 150);
+}, [svgContent, roomId]);
+
+useEffect(() => {
+  setIsMapReady(false);
+  hasCenteredRef.current = false;
+}, [svgContent]);
+
+
   // Zoom controls
   const handleZoomIn = () => {
     setScale(prev => Math.min(prev + 0.25, 4));
@@ -179,9 +313,9 @@ function RoomDetailsPageContent() {
 
   // Pan controls with mouse
   const handleMouseDown = (e: React.MouseEvent) => {
-    if (e.target === containerRef.current || 
-        (e.target as HTMLElement).closest('svg') ||
-        (e.target as HTMLElement).closest('#svg-wrapper')) {
+    if (e.target === containerRef.current ||
+      (e.target as HTMLElement).closest('svg') ||
+      (e.target as HTMLElement).closest('#svg-wrapper')) {
       setIsDragging(true);
       setDragStart({
         x: e.clientX - position.x,
@@ -192,7 +326,7 @@ function RoomDetailsPageContent() {
 
   const handleMouseMove = (e: React.MouseEvent) => {
     if (!isDragging) return;
-    
+
     setPosition({
       x: e.clientX - dragStart.x,
       y: e.clientY - dragStart.y
@@ -205,7 +339,7 @@ function RoomDetailsPageContent() {
 
   // Touch controls for mobile
   const touchStartRef = useRef({ x: 0, y: 0, distance: 0 });
-  
+
   const handleTouchStart = (e: React.TouchEvent) => {
     e.preventDefault();
     if (e.touches.length === 1) {
@@ -219,10 +353,10 @@ function RoomDetailsPageContent() {
         e.touches[0].clientX - e.touches[1].clientX,
         e.touches[0].clientY - e.touches[1].clientY
       );
-      touchStartRef.current = { 
-        x: position.x, 
-        y: position.y, 
-        distance 
+      touchStartRef.current = {
+        x: position.x,
+        y: position.y,
+        distance
       };
     }
   };
@@ -251,7 +385,8 @@ function RoomDetailsPageContent() {
 
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: `
+      <style dangerouslySetInnerHTML={{
+        __html: `
         .svg-container svg {
           width: 150%;
           height: auto;
@@ -293,7 +428,7 @@ function RoomDetailsPageContent() {
                 <span className="text-sm font-medium">Back</span>
               </button>
             </div>
-            
+
             <div className="flex items-center gap-3">
               <House size={24} weight="fill" style={{ color: 'var(--color-primary)' }} />
               <div>
@@ -309,8 +444,8 @@ function RoomDetailsPageContent() {
             {/* Legend */}
             <div className="flex items-center gap-4 text-sm mt-4 pt-4 border-t border-slate-200">
               <div className="flex items-center gap-2">
-                <div className="w-5 h-5 rounded border-2" style={{ 
-                  backgroundColor: 'rgba(59, 130, 246, 0.5)', 
+                <div className="w-5 h-5 rounded border-2" style={{
+                  backgroundColor: 'rgba(59, 130, 246, 0.5)',
                   borderColor: 'rgba(59, 130, 246, 1)',
                   filter: 'drop-shadow(0 0 4px rgba(59, 130, 246, 0.4))'
                 }}></div>
@@ -342,7 +477,7 @@ function RoomDetailsPageContent() {
               <div
                 ref={containerRef}
                 className="w-full h-full"
-                style={{ 
+                style={{
                   cursor: isDragging ? 'grabbing' : 'grab',
                   touchAction: 'none'
                 }}
@@ -363,7 +498,7 @@ function RoomDetailsPageContent() {
                     transition: isDragging ? 'none' : 'transform 0.1s ease-out',
                   }}
                 >
-                  <div 
+                  <div
                     id="svg-wrapper"
                     dangerouslySetInnerHTML={svgHtml}
                     className="svg-container"
@@ -394,7 +529,7 @@ function RoomDetailsPageContent() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
                     </svg>
                   </button>
-                  
+
                   <button
                     onClick={handleZoomOut}
                     className="px-3 sm:px-4 py-2 sm:py-3 hover:bg-slate-100 active:bg-slate-200 transition-colors"
