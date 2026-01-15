@@ -6,7 +6,8 @@ import { House, Calendar } from 'phosphor-react';
 import { TimeSlot } from '@/lib/types';
 import { BUILDING_HOURS } from '@/lib/types';
 import { timeOverlaps, addMinutes, getDayOfWeek } from '@/lib/availability';
-import RoomMapModal from '../components/RoomMapModal';
+import RoomMapModal from '@/app/components/RoomMapModal';
+import { fetchWithAuth } from '@/lib/api';
 
 const WINGS = ['A-Wing', 'B-Wing', 'C-Wing', 'D-Wing'] as const;
 const AVAILABLE_WINGS = ['D-Wing'] as const;
@@ -193,7 +194,7 @@ function SchedulePageContent() {
       setError(null);
 
       try {
-        const response = await fetch(`/api/classrooms?wing=${wing}`);
+        const response = await fetchWithAuth(`/api/classrooms?wing=${wing}`);
         const data = await response.json();
 
         if (data.success) {
@@ -242,7 +243,7 @@ function SchedulePageContent() {
       try {
         // Fetch blocked slots for each room
         const blockedPromises = allRooms.map(async (room) => {
-          const response = await fetch(`/api/blocked-slots?room=${room.id}&date=${date}`);
+          const response = await fetchWithAuth(`/api/blocked-slots?room=${room.id}&date=${date}`);
           const data = await response.json();
           if (data.success) {
             return { 
@@ -839,3 +840,4 @@ export default function SchedulePage() {
     </Suspense>
   );
 }
+

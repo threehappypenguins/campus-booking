@@ -5,9 +5,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Envelope, LockKey } from 'phosphor-react';
 import { supabase } from '@/lib/supabase';
 
-// Hardcoded user ID for demo
-const HARDCODED_USER_ID = '1b96d9b3-c97e-4bce-ab9a-187c065a52dc';
-
 export default function LoginPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -25,30 +22,32 @@ export default function LoginPage() {
         }
     }, [searchParams]);
 
+    useEffect(() => {
+        const checkSession = async () => {
+            const { data } = await supabase.auth.getSession();
+            if (data.session) {
+                router.push(returnUrl);
+            }
+        };
+
+        checkSession();
+    }, [returnUrl, router]);
+
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
         setError('');
 
         try {
-            // Fetch the specific user profile
-            const { data: profile, error: profileError } = await supabase
-                .from('profiles')
-                .select('*')
-                .eq('id', HARDCODED_USER_ID)
-                .single();
+            const { data, error: signInError } = await supabase.auth.signInWithPassword({
+                email,
+                password,
+            });
 
-            if (profileError || !profile) {
-                setError('Failed to find user profile. Please try again.');
+            if (signInError || !data.session) {
+                setError(signInError?.message || 'Invalid email or password.');
                 setIsLoading(false);
                 return;
-            }
-
-            // Store user data in sessionStorage
-            if (typeof window !== 'undefined') {
-                sessionStorage.setItem('user_id', profile.id);
-                sessionStorage.setItem('user_name', profile.full_name || 'User');
-                sessionStorage.setItem('user_email', profile.email || email);
             }
             
             // Redirect to the return URL or dashboard
@@ -175,37 +174,10 @@ export default function LoginPage() {
                                 Forgot your password?
                             </button>
                         </div>
-
-                        {/* Sign up link */}
-                        <div className="text-center">
-                            <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
-                                New to Spacebook?{' '}
-                                <button
-                                    type="button"
-                                    onClick={() => router.push('/signup')}
-                                    className="font-semibold transition-colors hover:underline cursor-pointer"
-                                    style={{ color: 'var(--color-primary)' }}
-                                >
-                                    Create an account
-                                </button>
-                            </p>
-                        </div>
-                    </div>
-
-                    {/* Demo notice */}
-                    <div
-                        className="p-4 rounded-xl text-center"
-                        style={{
-                            backgroundColor: 'var(--color-bg)',
-                            border: `1px solid var(--color-border)`,
-                        }}
-                    >
-                        <p className="text-sm font-medium" style={{ color: 'var(--color-primary)' }}>
-                            Demo: Use any email to sign in
-                        </p>
                     </div>
                 </div>
             </div>
         </main>
     );
 }
+

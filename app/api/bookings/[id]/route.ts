@@ -1,11 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { getAuthenticatedClient } from '@/lib/supabaseServer';
 
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { supabase, user, error: authError } = await getAuthenticatedClient(request);
+    if (!supabase || !user) {
+      return NextResponse.json(
+        { success: false, message: authError || 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
     const { id: bookingId } = await params;
 
     if (!bookingId) {
@@ -18,30 +26,23 @@ export async function DELETE(
       );
     }
 
-    // TODO: Add authentication check
-    // const { data: { user } } = await supabase.auth.getUser();
-    // if (!user) {
-    //   return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
-    // }
-
     // Update booking status to 'cancelled' instead of deleting
-    const { data, error } = await supabase
+    const { data, error: updateError } = await supabase
       .from('bookings')
       .update({ 
         status: 'cancelled',
         updated_at: new Date().toISOString(),
       })
       .eq('id', bookingId)
-      // TODO: Add user check when auth is implemented
-      // .eq('user_id', user.id)
+      .eq('user_id', user.id)
       .select()
       .single();
 
-    if (error) {
-      console.error('Error cancelling booking:', error);
+    if (updateError) {
+      console.error('Error cancelling booking:', updateError);
       
       // If booking not found, return sample success for demo
-      if (error.code === 'PGRST116') {
+      if (updateError.code === 'PGRST116') {
         return NextResponse.json({
           success: true,
           message: 'Booking cancelled successfully (sample)',
@@ -52,7 +53,7 @@ export async function DELETE(
         {
           success: false,
           message: 'Failed to cancel booking',
-          error: error.message,
+          error: updateError.message,
         },
         { status: 500 }
       );

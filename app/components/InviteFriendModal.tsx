@@ -3,6 +3,7 @@
 import { X, Envelope, Link as LinkIcon, Check } from 'phosphor-react';
 import { useState } from 'react';
 import { createInviteLink, BookingDetails } from '@/lib/bookingEmailHelpers';
+import { fetchWithAuth } from '@/lib/api';
 
 interface InviteModalProps {
   isOpen: boolean;
@@ -34,7 +35,7 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
     setError('');
     setSending(true);
     try {
-      const res = await fetch('/api/send-email-invite', {
+      const res = await fetchWithAuth('/api/send-email-invite', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, booking }),
@@ -152,3 +153,4 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
     </>
   );
 }
+

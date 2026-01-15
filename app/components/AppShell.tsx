@@ -2,18 +2,18 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { House, MapTrifold, CalendarCheck, Gear } from 'phosphor-react';
-import Image from "next/image";
-import { useAuth } from '@/app/hooks/useAuth';
-import { clearSession } from '@/lib/auth';  
+import Image from 'next/image';
+import type { User } from '@supabase/supabase-js';
+import { supabase } from '@/lib/supabase';
 
-export default function AppLayout({
-  children,
-}: {
+interface AppShellProps {
+  user: User;
   children: React.ReactNode;
-}) {
+}
+
+export default function AppShell({ user, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, isLoading } = useAuth(); // Auto-redirects if not logged in
 
   const navItems = [
     { href: '/dashboard', label: 'Home', icon: House },
@@ -22,36 +22,15 @@ export default function AppLayout({
     { href: '/settings', label: 'Settings', icon: Gear },
   ];
 
-  const handleLogout = () => {
-    clearSession();
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
     router.push('/login');
   };
 
-  // Show loading state while checking authentication
-  if (isLoading) {
-    return (
-      <div 
-        className="min-h-screen flex items-center justify-center"
-        style={{ backgroundColor: 'var(--color-bg-muted)' }}
-      >
-        <div className="text-center">
-          <div 
-            className="w-12 h-12 border-4 border-t-transparent rounded-full animate-spin mx-auto mb-4"
-            style={{ borderColor: 'var(--color-primary)', borderTopColor: 'transparent' }}
-          />
-          <p style={{ color: 'var(--color-text-muted)' }}>Loading...</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Only render the full layout if authenticated
   return (
     <div className="min-h-screen flex flex-col">
       {/* Mobile Navigation - Top (Logo Only) */}
-      <nav
-        className="md:hidden bg-[#005daa] border-b border-[#334155] flex items-center justify-center px-6 py-4 shadow-sm"
-      >
+      <nav className="md:hidden bg-[#005daa] border-b border-[#334155] flex items-center justify-center px-6 py-4 shadow-sm">
         <Image
           src="/logo.png"
           alt="Spacebook logo"
@@ -62,9 +41,7 @@ export default function AppLayout({
       </nav>
 
       {/* Desktop Navigation - Top */}
-      <nav
-        className="bg-[#005daa] border-b border-[##334155] hidden md:flex items-center justify-between px-6 py-4 shadow-sm"
-      >
+      <nav className="bg-[#005daa] border-b border-[##334155] hidden md:flex items-center justify-between px-6 py-4 shadow-sm">
         {/* Logo */}
         <div className="flex items-center gap-3">
           <Image
@@ -102,7 +79,7 @@ export default function AppLayout({
         {/* User Info & Logout */}
         <div className="flex flex-col items-end gap-0.5">
           <span className="text-sm text-gray-100">
-            Logged in as: <span className="text-base font-semibold text-white">{user?.email}</span>
+            Logged in as: <span className="text-base font-semibold text-white">{user.email}</span>
           </span>
 
           <button
@@ -121,9 +98,7 @@ export default function AppLayout({
       </main>
 
       {/* Mobile Navigation - Bottom */}
-      <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 flex items-center justify-around py-3 shadow-lg bg-bg border-t border-border-mnav"
-      >
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 flex items-center justify-around py-3 shadow-lg bg-bg border-t border-border-mnav">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
@@ -151,9 +126,7 @@ export default function AppLayout({
       </nav>
 
       {/* Desktop Footer */}
-      <footer
-        className="hidden md:block py-4 text-center text-sm bg-bg border-t border-border-mnav text-(--color-text-muted)"
-      >
+      <footer className="hidden md:block py-4 text-center text-sm bg-bg border-t border-border-mnav text-(--color-text-muted)">
         © 2026 Spacebook. All rights reserved.
       </footer>
     </div>

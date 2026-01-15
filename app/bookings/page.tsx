@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import { Calendar } from 'phosphor-react';
 import type { Booking } from '@/app/api/bookings/route';
-import BookingCard from '../components/BookingCard';
-import InviteModal from '../components/InviteFriendModal';
-import RoomMapModal from '../components/RoomMapModal';
+import BookingCard from '@/app/components/BookingCard';
+import InviteModal from '@/app/components/InviteFriendModal';
+import RoomMapModal from '@/app/components/RoomMapModal';
+import { fetchWithAuth } from '@/lib/api';
 
 interface BookingsData {
   upcoming: Booking[];
@@ -21,10 +22,6 @@ export default function BookingsPage() {
   const [selectedBooking, setSelectedBooking] = useState<any | null>(null);
   const [showMapModal, setShowMapModal] = useState(false);
   const [mapRoomId, setMapRoomId] = useState<string | null>(null);
-  const isValidUuid = (value: string | null): value is string => (
-    !!value && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
-  );
-
   useEffect(() => {
     fetchBookings();
   }, []);
@@ -34,14 +31,7 @@ export default function BookingsPage() {
       setLoading(true);
       setError(null);
 
-      const userId = typeof window !== 'undefined' ? sessionStorage.getItem('user_id') : null;
-      const params = new URLSearchParams();
-      if (isValidUuid(userId)) {
-        params.set('userId', userId);
-      }
-
-      const queryString = params.toString();
-      const response = await fetch(`/api/bookings${queryString ? `?${queryString}` : ''}`);
+      const response = await fetchWithAuth('/api/bookings');
       const data = await response.json();
 
       if (!response.ok || !data.success) {
@@ -98,7 +88,7 @@ export default function BookingsPage() {
     }));
 
     try {
-      const response = await fetch(`/api/bookings/${booking.id}`, {
+      const response = await fetchWithAuth(`/api/bookings/${booking.id}`, {
         method: 'DELETE',
       });
 
@@ -283,3 +273,4 @@ export default function BookingsPage() {
     </div>
   );
 }
+

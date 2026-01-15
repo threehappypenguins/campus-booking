@@ -3,11 +3,12 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal, MapTrifold, Star, Desktop } from 'phosphor-react';
-import { ActionTile } from '../components/ActionTile';
-import InviteModal from '../components/InviteFriendModal';
-import RoomMapModal from '../components/RoomMapModal';
+import { ActionTile } from '@/app/components/ActionTile';
+import InviteModal from '@/app/components/InviteFriendModal';
+import RoomMapModal from '@/app/components/RoomMapModal';
 import { useCurrentUser } from '@/app/hooks/useAuth';
-import BookingCard from '../components/BookingCard';
+import { fetchWithAuth } from '@/lib/api';
+import BookingCard from '@/app/components/BookingCard';
 import type { Booking } from '@/app/api/bookings/route';
 
 
@@ -59,9 +60,6 @@ const getNextOpenDay = (date: Date): string => {
 export default function DashboardPage(){
     const router = useRouter();
     const user = useCurrentUser();
-    const isValidUuid = (value: string | null): value is string => (
-        !!value && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
-    );
     const [searchDate, setSearchDate] = useState<string>(() => {
         const today = new Date();
         return today.toISOString().split('T')[0];
@@ -168,13 +166,7 @@ export default function DashboardPage(){
     const fetchBookings = async (): Promise<void> => {
         try {
             setBookingError(null);
-            const userId = typeof window !== 'undefined' ? sessionStorage.getItem('user_id') : null;
-            const params = new URLSearchParams();
-            if (isValidUuid(userId)) {
-                params.set('userId', userId);
-            }
-            const queryString = params.toString();
-            const response = await fetch(`/api/bookings${queryString ? `?${queryString}` : ''}`);
+            const response = await fetchWithAuth('/api/bookings');
             const result: BookingsApiResponse = await response.json();
 
             if (!response.ok || !result.success) {
@@ -256,7 +248,9 @@ export default function DashboardPage(){
                 }}
             >
                 <div className="mx-auto max-w-6xl">
-                    <h1 className="text-2xl font-bold text-white">Welcome back, {user?.name}!</h1>
+                    <h1 className="text-2xl font-bold text-white">
+                        Welcome back, {user?.user_metadata?.full_name || user?.email || 'there'}!
+                    </h1>
                     <p className="text-white mt-1">Find your perfect space</p>
 
                     {/* Search Card */}
@@ -620,3 +614,4 @@ export default function DashboardPage(){
         </div>
     );
 }
+

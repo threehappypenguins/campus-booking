@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, CalendarBlank, Clock, MapPin, Users, CheckCircle, XCircle, Lock } from 'phosphor-react';
 import { supabase } from '@/lib/supabase';
+import { fetchWithAuth } from '@/lib/api';
 import { BUILDING_HOURS } from '@/lib/types';
 import { getDayOfWeek } from '@/lib/availability';
 
@@ -200,7 +201,7 @@ function NewBookingPageContent() {
           endTime,
         });
 
-        const response = await fetch(`/api/bookings/check-availability?${params.toString()}`);
+        const response = await fetchWithAuth(`/api/bookings/check-availability?${params.toString()}`);
         const result = await response.json();
 
         if (!response.ok || !result.success) {
@@ -278,7 +279,7 @@ function NewBookingPageContent() {
       // Convert date and time to full ISO timestamps
       const endDateTime = new Date(`${date}T${endTime}:00`);
 
-      const response = await fetch('/api/bookings', {
+      const response = await fetchWithAuth('/api/bookings', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -289,8 +290,6 @@ function NewBookingPageContent() {
           endTime: endDateTime.toISOString(),
           bookingType: 'workstation',
           title: `Booking for ${roomDetails?.room_number}`,
-          // TODO: Get userId from authentication when auth is implemented
-          userId: null, // Will use placeholder for now
         }),
       });
 
@@ -346,7 +345,7 @@ function NewBookingPageContent() {
       // Convert date and time to full ISO timestamps
       const endDateTime = new Date(`${date}T${endTime}:00`);
 
-      const response = await fetch('/api/bookings', {
+      const response = await fetchWithAuth('/api/bookings', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -357,8 +356,6 @@ function NewBookingPageContent() {
           endTime: endDateTime.toISOString(),
           bookingType: 'entire_room',
           title: `Private booking for ${roomDetails?.room_number}`,
-          // TODO: Get userId from authentication when auth is implemented
-          userId: null, // Will use placeholder for now
         }),
       });
 
@@ -742,3 +739,4 @@ export default function NewBookingPage() {
     </Suspense>
   );
 }
+

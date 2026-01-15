@@ -1,6 +1,7 @@
 // app/api/send-email-invite/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import postmark from 'postmark';
+import { getAuthenticatedClient } from '@/lib/supabaseServer';
 
 export interface BookingDetails {
   roomId: string | number;
@@ -84,6 +85,14 @@ const createEmailHtmlBody = (booking: BookingDetails) => {
 // App Router handler
 export async function POST(req: NextRequest) {
   try {
+    const { user, error } = await getAuthenticatedClient(req);
+    if (!user) {
+      return NextResponse.json(
+        { message: error || 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
     const { email, booking } = (await req.json()) as { email: string; booking: BookingDetails };
 
     if (!email || !booking) {

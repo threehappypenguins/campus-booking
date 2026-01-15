@@ -1,16 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
+import { getAuthenticatedClient } from '@/lib/supabaseServer';
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const wing = searchParams.get('wing');
 
   try {
+    const { supabase, user, error: authError } = await getAuthenticatedClient(request);
+    if (!supabase || !user) {
+      return NextResponse.json(
+        { success: false, message: authError || 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
     let query = supabase
       .from('rooms')
       .select(`
@@ -32,10 +35,10 @@ export async function GET(request: NextRequest) {
       query = query.eq('wings.name', wing);
     }
 
-    const { data, error } = await query;
+    const { data, error: queryError } = await query;
 
-    if (error) {
-      console.error('Supabase error:', error);
+    if (queryError) {
+      console.error('Supabase error:', queryError);
       return NextResponse.json({
         success: false,
         message: 'Failed to fetch classrooms from database',

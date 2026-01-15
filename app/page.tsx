@@ -1,7 +1,7 @@
 'use client';
 
 //some phosphor icons used on this landing page
-import { MapPin, Lightning, MapTrifold, SquaresFour } from "phosphor-react"
+import { MapPin, Lightning, MapTrifold, SquaresFour } from "phosphor-react";
 import Image from "next/image";
 
 export default function Home() {
@@ -118,3 +118,4 @@ function Feature({
     </div>
   );
 }
+

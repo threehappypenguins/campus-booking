@@ -7,7 +7,8 @@ import { useRouter } from 'next/navigation';
 import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal, MapPin, Users, Desktop, ArrowLeft, MapTrifold, ProjectorScreen, Wheelchair } from 'phosphor-react';
 import { BUILDING_HOURS } from '@/lib/types';
 import { getDayOfWeek } from '@/lib/availability';
-import RoomMapModal from '../components/RoomMapModal';
+import RoomMapModal from '@/app/components/RoomMapModal';
+import { fetchWithAuth } from '@/lib/api';
 
 interface AvailableRoom {
     id: string | number;
@@ -271,7 +272,7 @@ export default function SearchPage() {
             if (isPrivate) params.append('isPrivate', 'true');
             if (hasProjector) params.append('hasProjector', 'true');
 
-            const response = await fetch(`/api/search?${params.toString()}`);
+            const response = await fetchWithAuth(`/api/search?${params.toString()}`);
             const data: SearchResponse = await response.json();
 
             if (!response.ok || !data.success) {
@@ -1042,3 +1043,4 @@ export default function SearchPage() {
         </div>
     );
 }
+
