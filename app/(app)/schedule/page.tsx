@@ -6,6 +6,7 @@ import { House, Calendar } from 'phosphor-react';
 import { TimeSlot } from '@/lib/types';
 import { BUILDING_HOURS } from '@/lib/types';
 import { timeOverlaps, addMinutes, getDayOfWeek } from '@/lib/availability';
+import RoomMapModal from '../components/RoomMapModal';
 
 const WINGS = ['A-Wing', 'B-Wing', 'C-Wing', 'D-Wing'] as const;
 const AVAILABLE_WINGS = ['D-Wing'] as const;
@@ -125,6 +126,8 @@ function SchedulePageContent() {
   const [bookingSlots, setBookingSlots] = useState<{ [room: string]: TimeSlot[] }>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showMapModal, setShowMapModal] = useState(false);
+  const [mapRoomId, setMapRoomId] = useState<string | null>(null);
 
   // Get today's date in YYYY-MM-DD format for min date
   const today = new Date().toISOString().split('T')[0];
@@ -315,6 +318,11 @@ function SchedulePageContent() {
     }
   };
 
+  const handleRoomMapOpen = (roomId: string) => {
+    setMapRoomId(roomId);
+    setShowMapModal(true);
+  };
+
   // Render room rows for a category
   const renderRoomRows = (rooms: RoomData[]) => {
     return rooms.map((room) => (
@@ -329,7 +337,15 @@ function SchedulePageContent() {
             whiteSpace: 'nowrap',
           }}
         >
-          {room.id}
+          <button
+            type="button"
+            onClick={() => handleRoomMapOpen(room.id)}
+            className="underline underline-offset-4 hover:opacity-80"
+            style={{ color: 'var(--color-primary)' }}
+            aria-label={`View ${room.id} on map`}
+          >
+            {room.id}
+          </button>
         </td>
                     {timeSlots.map((timeSlot) => {
           const blockState = getBlockState(room.id, timeSlot);
@@ -694,6 +710,16 @@ function SchedulePageContent() {
               </div>
             </div>
           </div>
+        )}
+        {mapRoomId && (
+          <RoomMapModal
+            isOpen={showMapModal}
+            onClose={() => {
+              setShowMapModal(false);
+              setMapRoomId(null);
+            }}
+            roomId={mapRoomId}
+          />
         )}
       </div>
     </div>

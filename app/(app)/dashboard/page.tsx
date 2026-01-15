@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal, MapPin, PaperPlaneTilt, UserPlus, Users, Check, Book, MapTrifold, Star, Desktop } from 'phosphor-react';
 import { ActionTile } from '../components/ActionTile';
 import InviteModal from '../components/InviteFriendModal';
+import RoomMapModal from '../components/RoomMapModal';
 import { useCurrentUser } from '@/app/hooks/useAuth';
 
 
@@ -131,6 +132,8 @@ export default function DashboardPage(){
     // Invite Modal State
     const [showInviteModal, setShowInviteModal] = useState(false);
     const [selectedBooking, setSelectedBooking] = useState<any | null>(null);
+    const [showMapModal, setShowMapModal] = useState(false);
+    const [mapRoomId, setMapRoomId] = useState<string | null>(null);
 
     const handleSearch = (): void => {
         const [hours, minutes] = searchTime.split(':').map(Number);
@@ -215,7 +218,8 @@ export default function DashboardPage(){
 
     const handleSeeOnMapClick = (booking: Booking) => {
         const roomNumber = booking.room.room_number;
-        router.push(`/locate-room?room=${encodeURIComponent(roomNumber)}`);
+        setMapRoomId(roomNumber);
+        setShowMapModal(true);
     }
 
     const handleInviteClick = (booking: Booking) => {
@@ -859,6 +863,17 @@ export default function DashboardPage(){
                     isOpen={showInviteModal}
                     onClose={() => setShowInviteModal(false)}
                     booking={selectedBooking}
+                />
+            )}
+            {/* Room Map Modal */}
+            {mapRoomId && (
+                <RoomMapModal
+                    isOpen={showMapModal}
+                    onClose={() => {
+                        setShowMapModal(false);
+                        setMapRoomId(null);
+                    }}
+                    roomId={mapRoomId}
                 />
             )}
         </div>

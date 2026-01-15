@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Calendar, Clock, MapPin, DotsThreeVertical, Pencil, X } from 'phosphor-react';
+import { PaperPlaneTilt } from 'phosphor-react';
 import { Booking } from '@/app/api/bookings/route';
+import RoomMapModal from '../components/RoomMapModal';
 
 interface BookingsData {
   upcoming: Booking[];
@@ -16,7 +18,8 @@ export default function BookingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const menuRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
-
+  const [showMapModal, setShowMapModal] = useState(false);
+  const [mapRoomId, setMapRoomId] = useState<string | null>(null);
   useEffect(() => {
     fetchBookings();
   }, []);
@@ -94,6 +97,12 @@ export default function BookingsPage() {
     // Extract building name from wing (e.g., "D-Wing" -> "IT Campus")
     return 'IT Campus';
   };
+
+  const handleSeeOnMapClick = (booking: Booking) => {
+    const roomNumber = booking.room.room_number;
+    setMapRoomId(roomNumber);
+    setShowMapModal(true);
+}
 
   const handleMenuToggle = (bookingId: string) => {
     setOpenMenuId(openMenuId === bookingId ? null : bookingId);
@@ -213,7 +222,7 @@ export default function BookingsPage() {
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="flex flex-col items-center gap-4">
             {currentBookings.map((booking) => {
               const { month, day } = formatDate(booking.start_time);
               const startTime = formatTime(booking.start_time);
@@ -223,7 +232,7 @@ export default function BookingsPage() {
               return (
                 <div
                   key={booking.id}
-                  className="p-4 rounded-xl shadow-sm"
+                  className="p-4 rounded-xl shadow-sm w-full max-w-xl"
                   style={{
                     backgroundColor: 'var(--color-bg)',
                     border: '1px solid var(--color-border)',
@@ -250,6 +259,8 @@ export default function BookingsPage() {
                             onClick={() => handleMenuToggle(booking.id)}
                             className="p-1 rounded hover:bg-gray-100 transition"
                             style={{ color: 'var(--color-text-muted)' }}
+                            aria-label="Booking actions"
+                            title="Booking actions"
                           >
                             <DotsThreeVertical size={20} weight="bold" />
                           </button>
@@ -333,6 +344,21 @@ export default function BookingsPage() {
                           Full Room
                         </span>
                       </div>
+
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <button
+                          onClick={() => handleSeeOnMapClick(booking)}
+                          className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
+                          style={{
+                            backgroundColor: 'var(--color-bg-muted)',
+                            color: 'var(--color-text)',
+                            border: '1px solid var(--color-border)',
+                          }}
+                        >
+                          <PaperPlaneTilt size={16} weight="regular" />
+                          See on Map
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -341,6 +367,16 @@ export default function BookingsPage() {
           </div>
         )}
       </div>
+      {mapRoomId && (
+        <RoomMapModal
+          isOpen={showMapModal}
+          onClose={() => {
+            setShowMapModal(false);
+            setMapRoomId(null);
+          }}
+          roomId={mapRoomId}
+        />
+      )}
     </div>
   );
 }

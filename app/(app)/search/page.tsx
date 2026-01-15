@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal, MapPin, Users, Desktop, ArrowLeft, MapTrifold, ProjectorScreen, Wheelchair } from 'phosphor-react';
 import { BUILDING_HOURS } from '@/lib/types';
 import { getDayOfWeek } from '@/lib/availability';
+import RoomMapModal from '../components/RoomMapModal';
 
 interface AvailableRoom {
     id: string | number;
@@ -108,6 +109,8 @@ export default function SearchPage() {
     const [loading, setLoading] = useState<boolean>(false);
     const [totalResults, setTotalResults] = useState<number>(0);
     const [error, setError] = useState<string | null>(null);
+    const [showMapModal, setShowMapModal] = useState(false);
+    const [mapRoomId, setMapRoomId] = useState<string | null>(null);
 
     // Get today's date in YYYY-MM-DD format
     const today = new Date().toISOString().split('T')[0];
@@ -299,6 +302,11 @@ export default function SearchPage() {
             minute: '2-digit',
             hour12: true
         });
+    };
+
+    const handleSeeOnMap = (roomNumber: string) => {
+        setMapRoomId(roomNumber);
+        setShowMapModal(true);
     };
 
     return (
@@ -742,7 +750,7 @@ export default function SearchPage() {
                                                     {/* Action Buttons */}
                                                     <div className="space-y-2">
                                                         <button
-                                                            onClick={() => router.push(`/map?room=${room.room_number}`)}
+                                                            onClick={() => handleSeeOnMap(room.room_number)}
                                                             className="w-full py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
                                                             style={{
                                                                 backgroundColor: 'var(--color-bg-muted)',
@@ -751,7 +759,7 @@ export default function SearchPage() {
                                                             }}
                                                         >
                                                             <MapTrifold size={16} weight="regular" />
-                                                            View on Map
+                                                            See on Map
                                                         </button>
                                                         <button
                                                             onClick={() =>
@@ -866,7 +874,7 @@ export default function SearchPage() {
 
                                                     <div className="space-y-2">
                                                         <button
-                                                            onClick={() => router.push(`/map?room=${room.room_number}`)}
+                                                            onClick={() => handleSeeOnMap(room.room_number)}
                                                             className="w-full py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
                                                             style={{
                                                                 backgroundColor: 'var(--color-bg-muted)',
@@ -990,7 +998,7 @@ export default function SearchPage() {
 
                                                     <div className="space-y-2">
                                                         <button
-                                                            onClick={() => router.push(`/map?room=${room.room_number}`)}
+                                                            onClick={() => handleSeeOnMap(room.room_number)}
                                                             className="w-full py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
                                                             style={{
                                                                 backgroundColor: 'var(--color-bg-muted)',
@@ -1021,6 +1029,16 @@ export default function SearchPage() {
                     ) : null}
                 </div>
             </div>
+            {mapRoomId && (
+                <RoomMapModal
+                    isOpen={showMapModal}
+                    onClose={() => {
+                        setShowMapModal(false);
+                        setMapRoomId(null);
+                    }}
+                    roomId={mapRoomId}
+                />
+            )}
         </div>
     );
 }
