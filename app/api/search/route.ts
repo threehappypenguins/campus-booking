@@ -420,15 +420,12 @@ function checkRoomAvailabilityForTimeRange(
       return timeOverlaps(block.start, block.end, classSlot.start, classSlot.end);
     });
     
-    // Check for pre-class blocking (30 minutes before each class)
-    const hasPreClassConflict = scheduledClasses.some(classSlot => {
-      const preClassStart = addMinutes(classSlot.start, -30);
-      const preClassEnd = classSlot.start;
-      return timeOverlaps(block.start, block.end, preClassStart, preClassEnd);
-    });
+    // Match schedule view: only block 8:00-8:30 for 8:30 classes
+    const has830Class = scheduledClasses.some(classSlot => classSlot.start === '08:30');
+    const isMorningBlackout = has830Class && block.start >= '08:00' && block.end <= '08:30';
     
-    if (hasClassConflict || hasPreClassConflict) {
-      return false; // Blocked by class or pre-class period
+    if (hasClassConflict || isMorningBlackout) {
+      return false; // Blocked by class or morning blackout
     }
     
     // OPTIMIZATION: Filter pre-fetched bookings in memory instead of querying
@@ -526,15 +523,12 @@ function calculateMinAvailableSeats(
       return timeOverlaps(block.start, block.end, classSlot.start, classSlot.end);
     });
     
-    // Check for pre-class blocking (30 minutes before each class)
-    const hasPreClassInBlock = scheduledClasses.some(classSlot => {
-      const preClassStart = addMinutes(classSlot.start, -30);
-      const preClassEnd = classSlot.start;
-      return timeOverlaps(block.start, block.end, preClassStart, preClassEnd);
-    });
+    // Match schedule view: only block 8:00-8:30 for 8:30 classes
+    const has830Class = scheduledClasses.some(classSlot => classSlot.start === '08:30');
+    const isMorningBlackout = has830Class && block.start >= '08:00' && block.end <= '08:30';
     
-    // If there's a class or pre-class period in this block, no seats available
-    if (hasClassInBlock || hasPreClassInBlock) {
+    // If there's a class or morning blackout in this block, no seats available
+    if (hasClassInBlock || isMorningBlackout) {
       minAvailable = 0; // Set to 0 directly, matching check-availability logic
       // Continue to next block - class conflicts make the block unavailable regardless of bookings
       continue;
