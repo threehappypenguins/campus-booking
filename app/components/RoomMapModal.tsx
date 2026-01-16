@@ -244,8 +244,28 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
 
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const delta = e.deltaY > 0 ? -0.1 : 0.1;
-      setScale(prev => Math.max(0.5, Math.min(4, prev + delta)));
+      const rect = container.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      
+      // Calculate zoom delta
+      const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
+      setScale(prev => {
+        const newScale = Math.max(0.5, Math.min(4, prev * zoomFactor));
+        
+        // Calculate the point in the SVG coordinate space before zoom
+        const svgX = (x - rect.width / 2 - position.x) / prev;
+        const svgY = (y - rect.height / 2 - position.y) / prev;
+        
+        // Calculate new position to keep the point under cursor fixed
+        const newPosition = {
+          x: x - rect.width / 2 - svgX * newScale,
+          y: y - rect.height / 2 - svgY * newScale
+        };
+        
+        setPosition(newPosition);
+        return newScale;
+      });
     };
 
     container.addEventListener('wheel', handleWheel, { passive: false });
@@ -253,7 +273,7 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
     return () => {
       container.removeEventListener('wheel', handleWheel);
     };
-  }, []);
+  }, [scale, position]);
 
   const handleZoomIn = () => {
     setScale(prev => Math.min(prev + 0.25, 4));
@@ -286,6 +306,36 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
 
   const handleMouseUp = () => {
     setIsDragging(false);
+  };
+
+  const lastClickRef = useRef({ time: 0, x: 0, y: 0 });
+  const lastTapRef = useRef({ time: 0, x: 0, y: 0 });
+
+  const handleDoubleClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const container = containerRef.current;
+    if (!container) return;
+
+    const rect = container.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    // Zoom in by 1.5x at the clicked point
+    const zoomFactor = 1.5;
+    const newScale = Math.min(4, scale * zoomFactor);
+
+    // Calculate the point in the SVG coordinate space before zoom
+    const svgX = (x - rect.width / 2 - position.x) / scale;
+    const svgY = (y - rect.height / 2 - position.y) / scale;
+
+    // Calculate new position to keep the point under cursor fixed
+    const newPosition = {
+      x: x - rect.width / 2 - svgX * newScale,
+      y: y - rect.height / 2 - svgY * newScale
+    };
+
+    setScale(newScale);
+    setPosition(newPosition);
   };
 
   const touchStartRef = useRef({ x: 0, y: 0, distance: 0 });
@@ -329,7 +379,53 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
     }
   };
 
-  const handleTouchEnd = () => {
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (e.touches.length === 0 && e.changedTouches.length === 1) {
+      // Single touch ended - check for double tap
+      const touch = e.changedTouches[0];
+      const now = Date.now();
+      const timeSinceLastTap = now - lastTapRef.current.time;
+      const distanceFromLastTap = Math.hypot(
+        touch.clientX - lastTapRef.current.x,
+        touch.clientY - lastTapRef.current.y
+      );
+
+      // If tap was within 300ms and 50px of last tap, treat as double tap
+      if (timeSinceLastTap < 300 && distanceFromLastTap < 50) {
+        e.preventDefault();
+        const container = containerRef.current;
+        if (!container) return;
+
+        const rect = container.getBoundingClientRect();
+        const x = touch.clientX - rect.left;
+        const y = touch.clientY - rect.top;
+
+        // Zoom in by 1.5x at the tapped point
+        const zoomFactor = 1.5;
+        const newScale = Math.min(4, scale * zoomFactor);
+
+        // Calculate the point in the SVG coordinate space before zoom
+        const svgX = (x - rect.width / 2 - position.x) / scale;
+        const svgY = (y - rect.height / 2 - position.y) / scale;
+
+        // Calculate new position to keep the point under cursor fixed
+        const newPosition = {
+          x: x - rect.width / 2 - svgX * newScale,
+          y: y - rect.height / 2 - svgY * newScale
+        };
+
+        setScale(newScale);
+        setPosition(newPosition);
+        lastTapRef.current = { time: 0, x: 0, y: 0 }; // Reset to prevent triple tap
+      } else {
+        // Record this tap for potential double tap
+        lastTapRef.current = {
+          time: now,
+          x: touch.clientX,
+          y: touch.clientY
+        };
+      }
+    }
     setIsDragging(false);
   };
 
@@ -517,6 +613,7 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
                     onMouseMove={handleMouseMove}
                     onMouseUp={handleMouseUp}
                     onMouseLeave={handleMouseUp}
+                    onDoubleClick={handleDoubleClick}
                     onTouchStart={handleTouchStart}
                     onTouchMove={handleTouchMove}
                     onTouchEnd={handleTouchEnd}
