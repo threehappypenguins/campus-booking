@@ -103,9 +103,10 @@ interface Booking {
 function SchedulePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const safeSearchParams = searchParams ?? new URLSearchParams();
   
-  const [wing, setWing] = useState<string>(searchParams.get('wing') || '');
-  const [date, setDate] = useState(searchParams.get('date') || '');
+  const [wing, setWing] = useState<string>(safeSearchParams.get('wing') || '');
+  const [date, setDate] = useState(safeSearchParams.get('date') || '');
   const [groupedRooms, setGroupedRooms] = useState<GroupedRooms>({
     classrooms: [], labs: [], projectRooms: [],
   });

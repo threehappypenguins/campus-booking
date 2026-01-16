@@ -29,7 +29,7 @@ export default function SharedBookingPage() {
   const router = useRouter();
   const user = useCurrentUser();
   const params = useParams<{ token?: string | string[] }>();
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '';
   const token = useMemo(() => {
     const rawToken = params?.token;
     if (typeof rawToken === 'string' && rawToken) {
