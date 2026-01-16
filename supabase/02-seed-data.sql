@@ -31,12 +31,10 @@ BEGIN
     
     -- Classrooms
     INSERT INTO rooms (wing_id, room_number, category, workstations, is_accessible, has_projector) VALUES
-    (wing_d1_id, 'D125', 'classroom', 40, true, true),
-    (wing_d1_id, 'D127', 'classroom', 40, true, true);
-    
-    -- Lab
-    INSERT INTO rooms (wing_id, room_number, category, workstations, is_accessible, has_projector) VALUES
-    (wing_d1_id, 'D124', 'lab', 30, true, true);
+    (wing_d1_id, 'D124', 'classroom', 25, true, true),
+    (wing_d1_id, 'D125', 'classroom', 30, true, true),
+    (wing_d1_id, 'D126', 'classroom', 25, true, true),
+    (wing_d1_id, 'D127', 'classroom', 25, true, true);
 
     -- ==========================================
     -- FLOOR 2 ROOMS
@@ -46,13 +44,13 @@ BEGIN
     INSERT INTO rooms (wing_id, room_number, category, workstations, is_accessible, has_projector) VALUES
     (wing_d2_id, 'D209', 'lab', 25, true, false),
     (wing_d2_id, 'D210', 'lab', 25, true, false),
+    (wing_d2_id, 'D212', 'lab', 25, true, false),
     (wing_d2_id, 'D213', 'lab', 30, true, true);
     
     -- Classrooms
     INSERT INTO rooms (wing_id, room_number, category, workstations, is_accessible, has_projector) VALUES
-    (wing_d2_id, 'D212', 'classroom', 35, true, true),
+    (wing_d2_id, 'D211', 'classroom', 25, true, true),
     (wing_d2_id, 'D225', 'classroom', 35, true, true),
-    (wing_d2_id, 'D226', 'classroom', 35, true, true),
     (wing_d2_id, 'D227', 'classroom', 35, true, true);
     
     -- Project room
@@ -65,16 +63,16 @@ BEGIN
     
     -- Lab
     INSERT INTO rooms (wing_id, room_number, category, workstations, is_accessible, has_projector) VALUES
-    (wing_d3_id, 'D312', 'lab', 30, true, true);
+    (wing_d3_id, 'D312', 'lab', 30, true, true),
+    (wing_d3_id, 'D313', 'lab', 25, true, true),
+    (wing_d3_id, 'D315', 'lab', 30, true, true),
+    (wing_d3_id, 'D316', 'lab', 25, true, true),
+    (wing_d3_id, 'D317', 'lab', 30, true, true);
     
     -- Classrooms
     INSERT INTO rooms (wing_id, room_number, category, workstations, is_accessible, has_projector) VALUES
-    (wing_d3_id, 'D313', 'classroom', 40, true, true),
-    (wing_d3_id, 'D317', 'classroom', 40, true, true),
-    (wing_d3_id, 'D315', 'classroom', 35, true, true),
-    (wing_d3_id, 'D316', 'classroom', 35, true, true),
-    (wing_d3_id, 'D325', 'classroom', 40, true, true),
-    (wing_d3_id, 'D327', 'classroom', 40, true, true);
+    (wing_d3_id, 'D325', 'classroom', 25, true, true),
+    (wing_d3_id, 'D327', 'classroom', 30, true, true);
     
     -- Project rooms
     INSERT INTO rooms (wing_id, room_number, category, is_accessible, has_projector) VALUES
