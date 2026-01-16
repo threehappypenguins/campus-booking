@@ -76,7 +76,15 @@ export async function GET(request: NextRequest) {
 
       const { data: bookings, error: bookingError } = await supabase
         .from('bookings')
-        .select('id, room_id, start_time, end_time, booking_type')
+        .select(`
+          id,
+          start_time,
+          end_time,
+          booking_type,
+          room:rooms!inner (
+            room_number
+          )
+        `)
         .eq('status', 'active')
         .in('room_id', roomIds)
         .gte('start_time', startOfDay)
@@ -92,9 +100,17 @@ export async function GET(request: NextRequest) {
 
       console.log(`Fetched ${bookings?.length || 0} bookings for date ${date}, wing ${wing}`);
 
+      const normalizedBookings = (bookings || []).map((booking: any) => ({
+        id: booking.id,
+        room_id: booking.room?.room_number,
+        start_time: booking.start_time,
+        end_time: booking.end_time,
+        booking_type: booking.booking_type,
+      }));
+
       return NextResponse.json({
         success: true,
-        bookings: bookings || [],
+        bookings: normalizedBookings,
       });
     }
 
