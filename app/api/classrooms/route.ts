@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
         id,
         room_number,
         category,
-        capacity,
+        workstations,
         is_accessible,
         has_projector,
         wings!inner (
@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
     const classrooms = (data || []).map((room: any) => ({
       id: room.room_number,
       name: room.room_number,
-      capacity: room.capacity || 0,
+      workstations: room.workstations || 0,
       hasProjector: room.has_projector,
       isAccessible: room.is_accessible,
       category: room.category,
@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
     const grouped = {
       classroom: classrooms.filter((r: any) => r.category === 'classroom'),
       lab: classrooms.filter((r: any) => r.category === 'lab'),
-      study_space: classrooms.filter((r: any) => r.category === 'study_space'),
+      project_room: classrooms.filter((r: any) => r.category === 'project_room'),
     };
 
     return NextResponse.json({
@@ -69,7 +69,7 @@ export async function GET(request: NextRequest) {
       data: {
         classrooms: grouped.classroom,
         labs: grouped.lab,
-        projectRooms: grouped.study_space,
+        projectRooms: grouped.project_room,
         all: classrooms,
       },
     });

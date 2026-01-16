@@ -10,7 +10,7 @@ interface SearchResult {
   wing: string;
   building: string;
   campus: string;
-  capacity: number | null;
+  workstations: number | null;
   seats_available: number | null;
   room_type: string;
   is_private: boolean;
@@ -122,7 +122,7 @@ export async function GET(request: NextRequest) {
         id,
         room_number,
         category,
-        capacity,
+        workstations,
         is_accessible,
         has_projector,
         wings!inner (
@@ -161,7 +161,7 @@ export async function GET(request: NextRequest) {
     const categoryToRoomType: Record<string, string> = {
       'classroom': 'Classroom',
       'lab': 'Lab',
-      'study_space': 'Project Room',
+      'project_room': 'Project Room',
     };
 
     // Parse roomType filter
@@ -176,8 +176,8 @@ export async function GET(request: NextRequest) {
         continue;
       }
 
-      // Apply private filter (study_space = private)
-      if (isPrivate === 'true' && room.category !== 'study_space') {
+      // Apply private filter (project_room = private)
+      if (isPrivate === 'true' && room.category !== 'project_room') {
         continue;
       }
 
@@ -202,20 +202,17 @@ export async function GET(request: NextRequest) {
         
         if (startTime && allAvailableSlots.length > 0) {
           // Find the slot that contains the requested start time
-          // A slot contains the start time if: slot.start <= startTime < slot.end
           const containingSlot = allAvailableSlots.find(slot => 
             slot.start <= startTime && slot.end > startTime
           );
           
           if (containingSlot) {
             // Find all consecutive slots starting from this one
-            // Slots are consecutive if one slot's end equals the next slot's start
             let currentEnd = containingSlot.end;
             let foundMore = true;
             
             while (foundMore) {
               foundMore = false;
-              // Look for a slot that starts exactly where the current one ends
               const nextSlot = allAvailableSlots.find(slot => slot.start === currentEnd);
               if (nextSlot) {
                 currentEnd = nextSlot.end;
@@ -225,7 +222,6 @@ export async function GET(request: NextRequest) {
             
             availableUntil = currentEnd;
           } else {
-            // If no containing slot found, the requested time might be at a boundary
             // Check if startTime equals any slot start
             const exactSlot = allAvailableSlots.find(slot => slot.start === startTime);
             if (exactSlot) {
@@ -243,12 +239,10 @@ export async function GET(request: NextRequest) {
               
               availableUntil = currentEnd;
             } else {
-              // If no slot found, use the requested end time
               availableUntil = adjustedEndTime || addMinutes(startTime, 30);
             }
           }
         } else if (allAvailableSlots.length > 0) {
-          // No start time specified, use the end of the last available slot
           availableUntil = allAvailableSlots[allAvailableSlots.length - 1].end;
         }
 
@@ -256,7 +250,7 @@ export async function GET(request: NextRequest) {
 
         // Build equipment array
         const equipment: string[] = [];
-        if (room.capacity) equipment.push('Workstations');
+        if (room.workstations) equipment.push('Workstations');
         if (room.has_projector) equipment.push('Projector');
         if (room.is_accessible) equipment.push('Accessible');
 
@@ -267,10 +261,10 @@ export async function GET(request: NextRequest) {
           wing: wing,
           building: 'IT Campus - Main Building',
           campus: 'IT Campus',
-          capacity: room.capacity,
-          seats_available: room.capacity, // Assuming all seats are available if slot is available
+          workstations: room.workstations,
+          seats_available: room.workstations,
           room_type: mappedRoomType,
-          is_private: room.category === 'study_space',
+          is_private: room.category === 'project_room',
           equipment,
           available_until: availableUntilDate.toISOString(),
           availableSlots: requestedSlotAvailable,
