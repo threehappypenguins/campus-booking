@@ -1,7 +1,7 @@
 'use client';
 
 import { X, Envelope, Link as LinkIcon, Check } from 'phosphor-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createShareLink, BookingDetails } from '@/lib/bookingEmailHelpers';
 import { fetchWithAuth } from '@/lib/api';
 
@@ -17,11 +17,40 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [showViewOnlyWarning, setShowViewOnlyWarning] = useState(false);
+
+  const availabilityParams = useMemo(() => {
+    const dateFromIso = (value: string) => {
+      const date = new Date(value);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+        date.getDate()
+      ).padStart(2, '0')}`;
+    };
+
+    const timeFromIso = (value: string) => {
+      const date = new Date(value);
+      return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(
+        2,
+        '0'
+      )}`;
+    };
+
+    if (booking.startDateTime && booking.endDateTime) {
+      return {
+        date: dateFromIso(booking.startDateTime),
+        startTime: timeFromIso(booking.startDateTime),
+        endTime: timeFromIso(booking.endDateTime),
+      };
+    }
+
+    return null;
+  }, [booking.endDateTime, booking.startDateTime]);
 
   if (!isOpen) return null;
 
   const handleCopyLink = async () => {
     setError('');
+    setShowViewOnlyWarning(false);
     try {
       const res = await fetchWithAuth('/api/booking-shares', {
         method: 'POST',
@@ -38,6 +67,22 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
       const link = createShareLink(data.token);
       await navigator.clipboard.writeText(link);
       setCopied(true);
+
+      if (availabilityParams) {
+        const params = new URLSearchParams({
+          roomId: String(booking.roomId),
+          date: availabilityParams.date,
+          startTime: availabilityParams.startTime,
+          endTime: availabilityParams.endTime,
+        });
+        const availabilityRes = await fetch(`/api/public-availability?${params.toString()}`);
+        const availabilityData = await availabilityRes.json();
+        const availableSpaces = availabilityData?.data?.availableSpaces ?? 0;
+        const workstations = availabilityData?.data?.workstations ?? 0;
+        if (workstations > 0 && availableSpaces === 0) {
+          setShowViewOnlyWarning(true);
+        }
+      }
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Failed to copy invite link.');
@@ -139,6 +184,19 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
 
           {/* Action Buttons */}
           <div className="space-y-3">
+            {showViewOnlyWarning && (
+              <div
+                className="text-sm p-3 rounded-lg border"
+                style={{
+                  backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                  borderColor: 'rgba(245, 158, 11, 0.4)',
+                  color: 'var(--color-text)',
+                }}
+              >
+                All workstations are currently booked. This invite is for viewing only, and your
+                friend cannot reserve a workstation right now.
+              </div>
+            )}
             <button
               onClick={handleSendEmail}
               disabled={sending}

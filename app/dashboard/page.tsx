@@ -270,6 +270,8 @@ export default function DashboardPage(){
             date: formattedDate,
             startTime: formatTime(booking.start_time),
             endTime: formatTime(booking.end_time),
+            startDateTime: booking.start_time,
+            endDateTime: booking.end_time,
             wing: booking.room.wing?.name || 'Unknown',
             floor: booking.room.wing?.floor || 1
         });

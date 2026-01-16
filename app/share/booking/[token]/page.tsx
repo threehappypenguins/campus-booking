@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useParams, usePathname } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
+import { useCurrentUser } from '@/app/hooks/useAuth';
 
 type SharedBooking = {
   booking_id: string;
@@ -19,7 +20,14 @@ type SharedBooking = {
   wing_floor: number | null;
 };
 
+type AvailabilityData = {
+  availableSpaces: number;
+  workstations: number;
+};
+
 export default function SharedBookingPage() {
+  const router = useRouter();
+  const user = useCurrentUser();
   const params = useParams<{ token?: string | string[] }>();
   const pathname = usePathname();
   const token = useMemo(() => {
@@ -33,6 +41,25 @@ export default function SharedBookingPage() {
   const [booking, setBooking] = useState<SharedBooking | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [availability, setAvailability] = useState<AvailabilityData | null>(null);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+
+  const availabilityParams = useMemo(() => {
+    if (!booking) return null;
+    const start = new Date(booking.start_time);
+    const end = new Date(booking.end_time);
+    const date = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(
+      start.getDate()
+    ).padStart(2, '0')}`;
+    const startTime = `${String(start.getHours()).padStart(2, '0')}:${String(
+      start.getMinutes()
+    ).padStart(2, '0')}`;
+    const endTime = `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(
+      2,
+      '0'
+    )}`;
+    return { date, startTime, endTime };
+  }, [booking]);
 
   useEffect(() => {
     if (!token) {
@@ -62,6 +89,45 @@ export default function SharedBookingPage() {
     loadBooking();
   }, [token]);
 
+  useEffect(() => {
+    if (!booking || !availabilityParams) {
+      return;
+    }
+
+    let intervalId: NodeJS.Timeout | undefined;
+
+    const loadAvailability = async () => {
+      try {
+        setAvailabilityLoading(true);
+        const params = new URLSearchParams({
+          roomId: booking.room_id,
+          date: availabilityParams.date,
+          startTime: availabilityParams.startTime,
+          endTime: availabilityParams.endTime,
+        });
+        const res = await fetch(`/api/public-availability?${params.toString()}`);
+        const data = await res.json();
+        if (res.ok && data?.data) {
+          setAvailability({
+            availableSpaces: data.data.availableSpaces ?? 0,
+            workstations: data.data.workstations ?? 0,
+          });
+        }
+      } finally {
+        setAvailabilityLoading(false);
+      }
+    };
+
+    loadAvailability();
+    intervalId = setInterval(loadAvailability, 30000);
+
+    return () => {
+      if (intervalId) {
+        clearInterval(intervalId);
+      }
+    };
+  }, [availabilityParams, booking]);
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
       weekday: 'short',
@@ -77,6 +143,24 @@ export default function SharedBookingPage() {
       minute: '2-digit',
       hour12: true,
     });
+  };
+
+  const handleReserve = () => {
+    if (!booking || !availabilityParams) {
+      return;
+    }
+    const params = new URLSearchParams({
+      roomId: booking.room_id,
+      date: availabilityParams.date,
+      startTime: availabilityParams.startTime,
+      endTime: availabilityParams.endTime,
+    });
+    const reserveUrl = `/book?${params.toString()}`;
+    if (!user) {
+      router.push(`/login?returnUrl=${encodeURIComponent(reserveUrl)}`);
+      return;
+    }
+    router.push(reserveUrl);
   };
 
   if (loading) {
@@ -99,6 +183,9 @@ export default function SharedBookingPage() {
       </div>
     );
   }
+
+  const hasWorkstations = (availability?.workstations ?? 0) > 0;
+  const hasAvailableWorkstations = (availability?.availableSpaces ?? 0) > 0;
 
   return (
     <div className="max-w-2xl mx-auto p-8 space-y-6">
@@ -132,6 +219,29 @@ export default function SharedBookingPage() {
           This is a read-only shared booking. You cannot edit or cancel it.
         </p>
       </div>
+
+      {availabilityLoading ? (
+        <p style={{ color: 'var(--color-text-muted)' }}>Checking availability...</p>
+      ) : hasWorkstations && hasAvailableWorkstations ? (
+        <button
+          onClick={handleReserve}
+          className="w-full py-3 px-4 rounded-lg font-semibold transition hover:opacity-90"
+          style={{ backgroundColor: 'var(--color-primary)', color: 'white' }}
+        >
+          Reserve Workstation
+        </button>
+      ) : hasWorkstations ? (
+        <div
+          className="p-4 rounded-lg border"
+          style={{
+            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+            borderColor: 'rgba(239, 68, 68, 0.4)',
+            color: 'var(--color-text)',
+          }}
+        >
+          All workstations are booked for this time. None are available right now.
+        </div>
+      ) : null}
     </div>
   );
 }
