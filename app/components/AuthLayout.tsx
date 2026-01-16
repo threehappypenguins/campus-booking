@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useAuth } from '@/app/hooks/useAuth';
 import AppShell from '@/app/components/AppShell';
 
-const PUBLIC_ROUTES = ['/', '/login'];
+const PUBLIC_ROUTES = ['/', '/login', '/share/booking'];
 
 interface AuthLayoutProps {
   children: React.ReactNode;
@@ -12,7 +12,9 @@ interface AuthLayoutProps {
 
 export default function AuthLayout({ children }: AuthLayoutProps) {
   const pathname = usePathname();
-  const isPublicRoute = PUBLIC_ROUTES.includes(pathname);
+  const isPublicRoute = PUBLIC_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
+  );
   const { user, isLoading } = useAuth({ redirectIfNotAuth: !isPublicRoute });
 
   if (isPublicRoute) {

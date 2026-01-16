@@ -1,5 +1,6 @@
 // lib/bookingEmailHelpers.ts
 export interface BookingDetails {
+  bookingId: string;
   roomId: string | number;
   roomNumber: string;
   date: string;
@@ -16,13 +17,6 @@ export interface BookingDetails {
  * Generate a full URL for the booking link
  * This is safe to use in the frontend
  */
-export const createInviteLink = (booking: BookingDetails): string => {
-  const params = new URLSearchParams({
-    roomId: String(booking.roomId),
-    date: booking.date,
-    startTime: booking.startTime,
-    endTime: booking.endTime,
-  });
-
-  return `${window.location.origin}/bookings/new?${params.toString()}`;
+export const createShareLink = (token: string): string => {
+  return `${window.location.origin}/share/booking/${token}`;
 };

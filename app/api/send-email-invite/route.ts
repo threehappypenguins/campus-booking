@@ -4,6 +4,7 @@ import postmark from 'postmark';
 import { getAuthenticatedClient } from '@/lib/supabaseServer';
 
 export interface BookingDetails {
+  bookingId: string;
   roomId: string | number;
   roomNumber: string;
   date: string;
@@ -17,37 +18,32 @@ export interface BookingDetails {
 }
 
 // Helpers
-const createInviteLink = (booking: BookingDetails) => {
-  const params = new URLSearchParams({
-    roomId: String(booking.roomId),
-    date: booking.date,
-    startTime: booking.startTime,
-    endTime: booking.endTime,
-  });
-  return `${process.env.APP_URL || 'https://yourdomain.com'}/bookings/new?${params.toString()}`;
+const createShareLink = (token: string) => {
+  const baseUrl = process.env.APP_URL || 'https://spacebook.sarahpoulin.ca';
+  return `${baseUrl}/share/booking/${token}`;
 };
 
-const createEmailBody = (booking: BookingDetails) => {
-  const bookingUrl = createInviteLink(booking);
+const createEmailBody = (booking: BookingDetails, token: string) => {
+  const bookingUrl = createShareLink(token);
   const greeting = booking.hostName ? `Hey from ${booking.hostName}!` : 'Hey!';
   return [
     greeting,
     '',
-    `I've booked ${booking.roomNumber} and there's space for you to join!`,
+    `I've booked ${booking.roomNumber} and wanted to share the details with you.`,
     '',
     `📅 Date: ${booking.date}`,
     `⏰ Time: ${booking.startTime} - ${booking.endTime}`,
     `📍 Location: ${booking.roomNumber}, ${booking.wing}, Floor ${booking.floor}`,
     '',
-    `Reserve the same room here: ${bookingUrl}`,
+    `View the booking here: ${bookingUrl}`,
     '',
     `Looking forward to seeing you there!`,
     booking.companyName ? `— ${booking.companyName}` : '',
   ].join('\n');
 };
 
-const createEmailHtmlBody = (booking: BookingDetails) => {
-  const bookingUrl = createInviteLink(booking);
+const createEmailHtmlBody = (booking: BookingDetails, token: string) => {
+  const bookingUrl = createShareLink(token);
   const logoHtml = booking.logoUrl
     ? `<div style="text-align:center;margin-bottom:20px;"><img src="${booking.logoUrl}" alt="${booking.companyName || ''}" style="width:120px;"/></div>`
     : '';
@@ -57,7 +53,7 @@ const createEmailHtmlBody = (booking: BookingDetails) => {
       ${logoHtml}
       <p style="font-size:18px; font-weight:bold; margin-bottom:20px;">${greeting}</p>
       <p style="font-size:16px; margin-bottom:15px;">
-        I've booked <strong>${booking.roomNumber}</strong> and there's space for you to join!
+        I've booked <strong>${booking.roomNumber}</strong> and wanted to share the details with you.
       </p>
       <ul style="list-style:none; padding:0; margin-bottom:25px;">
         <li>📅 <strong>Date:</strong> ${booking.date}</li>
@@ -74,7 +70,7 @@ const createEmailHtmlBody = (booking: BookingDetails) => {
           font-size:16px;
           text-decoration:none;
           border-radius:6px;
-        ">Reserve This Room</a>
+        ">View Booking</a>
       </div>
       <p style="font-size:16px;">Looking forward to seeing you there!</p>
       ${booking.companyName ? `<p style="font-size:14px; color:#888; margin-top:30px;">— ${booking.companyName}</p>` : ''}
@@ -85,8 +81,8 @@ const createEmailHtmlBody = (booking: BookingDetails) => {
 // App Router handler
 export async function POST(req: NextRequest) {
   try {
-    const { user, error } = await getAuthenticatedClient(req);
-    if (!user) {
+    const { supabase, user, error } = await getAuthenticatedClient(req);
+    if (!supabase || !user) {
       return NextResponse.json(
         { message: error || 'Unauthorized' },
         { status: 401 }
@@ -99,15 +95,47 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: 'Missing email or booking info' }, { status: 400 });
     }
 
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('full_name, email')
+      .eq('id', user.id)
+      .single();
+
+    const senderName = profile?.full_name || user.email || 'Campus Booking';
+    const fromEmail = process.env.INVITE_FROM_EMAIL || 'w0524142@nscc.ca';
+
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: shareData, error: shareError } = await supabase
+      .from('booking_shares')
+      .insert({
+        booking_id: booking.bookingId,
+        created_by: user.id,
+        expires_at: expiresAt,
+      })
+      .select('token')
+      .single();
+
+    if (shareError || !shareData) {
+      return NextResponse.json(
+        { message: shareError?.message || 'Failed to create share link' },
+        { status: 500 }
+      );
+    }
+
+    const bookingWithHost = {
+      ...booking,
+      hostName: senderName,
+    };
+
     const client = new postmark.ServerClient(process.env.POSTMARK_API_KEY!);
 
     await client.sendEmail({
-      From: 'w0524142@nscc.ca', // verified in Postmark
-      ReplyTo: 'w0524142@nscc.ca', // optional
+      From: `${senderName} <${fromEmail}>`,
+      ReplyTo: fromEmail,
       To: email,
       Subject: `Join me in ${booking.roomNumber}!`,
-      TextBody: createEmailBody(booking),
-      HtmlBody: createEmailHtmlBody(booking),
+      TextBody: createEmailBody(bookingWithHost, shareData.token),
+      HtmlBody: createEmailHtmlBody(bookingWithHost, shareData.token),
     });
 
     return NextResponse.json({ message: 'Invite sent successfully' });

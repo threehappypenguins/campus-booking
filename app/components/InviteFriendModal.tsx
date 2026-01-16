@@ -2,7 +2,7 @@
 
 import { X, Envelope, Link as LinkIcon, Check } from 'phosphor-react';
 import { useState } from 'react';
-import { createInviteLink, BookingDetails } from '@/lib/bookingEmailHelpers';
+import { createShareLink, BookingDetails } from '@/lib/bookingEmailHelpers';
 import { fetchWithAuth } from '@/lib/api';
 
 interface InviteModalProps {
@@ -21,10 +21,28 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
   if (!isOpen) return null;
 
   const handleCopyLink = async () => {
-    const link = createInviteLink(booking);
-    await navigator.clipboard.writeText(link);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setError('');
+    try {
+      const res = await fetchWithAuth('/api/booking-shares', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bookingId: booking.bookingId }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data?.message || 'Failed to create invite link');
+      }
+
+      const data = await res.json();
+      const link = createShareLink(data.token);
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err: any) {
+      console.error(err);
+      setError(err.message || 'Failed to copy invite link.');
+    }
   };
 
   const handleSendEmail = async () => {
