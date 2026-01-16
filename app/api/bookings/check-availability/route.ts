@@ -56,6 +56,41 @@ export async function GET(request: NextRequest) {
     const startISO = startDateTime.toISOString();
     const endISO = endDateTime.toISOString();
 
+    const { data: overlappingUserBookings, error: userOverlapError } = await supabase
+      .from('bookings')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('status', 'active')
+      .lt('start_time', endISO)
+      .gt('end_time', startISO);
+
+    if (userOverlapError) {
+      console.error('Error querying user bookings:', userOverlapError);
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Failed to check user booking conflicts',
+          error: userOverlapError.message,
+        },
+        { status: 500 }
+      );
+    }
+
+    if (overlappingUserBookings && overlappingUserBookings.length > 0) {
+      return NextResponse.json({
+        success: true,
+        data: {
+          canBookSpace: false,
+          canBookPrivate: false,
+          workstations: capacity,
+          availableSpaces: 0,
+          hasAnyBookings: false,
+          hasUserConflict: true,
+          userConflictMessage: 'You already have a booking during this time.',
+        },
+      });
+    }
+
     // Query all bookings that might overlap with our time range
     // We query bookings where: start_time < endDateTime AND end_time > startDateTime
     const { data: allBookings, error: bookingsError } = await supabase

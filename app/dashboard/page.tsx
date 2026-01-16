@@ -199,6 +199,9 @@ export default function DashboardPage(){
             const upcomingBookings = result.data.upcoming || [];
 
             upcomingBookings.forEach(booking => {
+                if (booking.status !== 'active') {
+                    return;
+                }
                 const startTime = new Date(booking.start_time);
                 const endTime = new Date(booking.end_time);
 
