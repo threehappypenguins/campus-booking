@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const capacity = room.capacity || 0;
+    const capacity = room.workstations || 0;
     const roomNumber = room.room_number;
     if (capacity === 0) {
       return NextResponse.json({

@@ -1,4 +1,4 @@
-import { Book, Check, MapPin, PaperPlaneTilt, ProjectorScreen, UserPlus, Users, Wheelchair } from 'phosphor-react';
+import { Book, Check, MapPin, PaperPlaneTilt, ProjectorScreen, UserPlus, Users, Wheelchair, CalendarCheck } from 'phosphor-react';
 import type { Booking } from '@/app/api/bookings/route';
 
 type BookingVariant = 'active' | 'upcoming' | 'past';
@@ -9,6 +9,7 @@ interface BookingCardProps {
     onSeeOnMap: (booking: Booking) => void;
     onInvite?: (booking: Booking) => void;
     onCancel?: (booking: Booking) => void;
+    onReBook?: (booking: Booking) => void;
 }
 
 const formatDate = (dateString: string): { month: string; day: number } => {
@@ -71,6 +72,7 @@ export default function BookingCard({
     onSeeOnMap,
     onInvite,
     onCancel,
+    onReBook,
 }: BookingCardProps) {
     const { month, day } = formatDate(booking.start_time);
     const startTime = formatTime(booking.start_time);
@@ -80,11 +82,11 @@ export default function BookingCard({
     const headerStyle = getHeaderStyle(variant);
     const wingName = booking.room.wing?.name;
     const floor = booking.room.wing?.floor ?? 1;
-    const showCapacity = booking.room.capacity !== null && booking.room.capacity !== undefined && booking.room.category !== 'study_space';
+    const showCapacity = booking.room.workstations !== null && booking.room.workstations !== undefined && booking.room.category !== 'study_space';
 
     return (
         <div
-            className="rounded-2xl shadow-md overflow-hidden flex-1 min-w-[340px] max-w-full"
+            className="rounded-2xl shadow-md overflow-hidden"
             style={{
                 backgroundColor: 'var(--color-surface)',
             }}
@@ -98,10 +100,10 @@ export default function BookingCard({
             </div>
 
             <div className="p-3">
-                <div className="flex gap-3 mb-2">
+                <div className="flex gap-3 mb-2" style={{ minHeight: '120px', alignItems: 'flex-start' }}>
                     {variant === 'active' ? (
                         <div
-                            className="w-12 h-12 rounded-lg flex items-center justify-center"
+                            className="w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0"
                             style={{ backgroundColor: 'var(--color-bg-muted)' }}
                         >
                             <div
@@ -142,15 +144,18 @@ export default function BookingCard({
                             </div>
                         </div>
                     )}
-                    <div className="flex-1">
+                    <div className="flex-1 flex flex-col" style={{ minHeight: '100%' }}>
                         <h3 className="font-bold text-lg mb-1" style={{ color: 'var(--color-text)' }}>
                             {booking.room.room_number}
                         </h3>
-                        <div className="flex items-center gap-1 text-sm" style={{ color: 'var(--color-text-muted)' }}>
+                        <div className="flex items-center gap-1 text-sm mb-2" style={{ color: 'var(--color-text-muted)' }}>
                             <MapPin size={14} weight="fill" />
                             <span>IT Campus{wingName ? ` • ${wingName}` : ''} • Floor {floor}</span>
                         </div>
-                        <div className="flex flex-wrap gap-2 mt-2">
+                        <div 
+                            className="flex flex-wrap gap-2"
+                            style={{ minHeight: '32px', marginTop: 'auto' }}
+                        >
                             {showCapacity && (
                                 <div
                                     className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold"
@@ -160,7 +165,7 @@ export default function BookingCard({
                                     }}
                                 >
                                     <Users size={14} weight="duotone" />
-                                    <span>{booking.room.capacity} workstations</span>
+                                    <span>{booking.room.workstations} workstations</span>
                                 </div>
                             )}
                             {booking.room.is_accessible && (
@@ -208,17 +213,22 @@ export default function BookingCard({
                             {duration}
                         </div>
                     </div>
-                    {showCapacity && (
-                        <div>
-                            <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
-                                Capacity
-                            </div>
-                            <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
-                                <Users size={14} weight="fill" />
-                                {booking.room.capacity} workstations
-                            </div>
+                    <div>
+                        <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                            Available Seats
                         </div>
-                    )}
+                        <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
+                            <Users size={14} weight="fill" />
+                            {booking.room.workstations !== null && booking.room.workstations > 0
+                                ? (() => {
+                                    const capacity = booking.room.workstations;
+                                    const used = booking.used_seats ?? 1; // Default to 1 if not set (at least this booking)
+                                    const remaining = Math.max(0, capacity - used);
+                                    return `${remaining}/${capacity}`;
+                                  })()
+                                : 'N/A'}
+                        </div>
+                    </div>
                     <div>
                         <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
                             Room Type
@@ -230,7 +240,7 @@ export default function BookingCard({
                     </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: onInvite ? '1fr 1fr' : '1fr', gap: '0.75rem' }} className="mb-2">
+                <div style={{ display: 'grid', gridTemplateColumns: (onInvite || onReBook) ? '1fr 1fr' : '1fr', gap: '0.75rem' }} className="mb-2">
                     <button
                         onClick={() => onSeeOnMap(booking)}
                         className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
@@ -255,6 +265,20 @@ export default function BookingCard({
                         >
                             <UserPlus size={16} weight="regular" />
                             Invite Friend
+                        </button>
+                    )}
+                    {onReBook && (
+                        <button
+                            onClick={() => onReBook(booking)}
+                            className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
+                            style={{
+                                backgroundColor: 'var(--color-bg-muted)',
+                                color: 'var(--color-text)',
+                                border: '1px solid var(--color-border)',
+                            }}
+                        >
+                            <CalendarCheck size={16} weight="regular" />
+                            Re-Book
                         </button>
                     )}
                 </div>

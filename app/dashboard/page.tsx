@@ -165,6 +165,7 @@ export default function DashboardPage(){
 
     const fetchBookings = async (): Promise<void> => {
         try {
+            setLoading(true);
             setBookingError(null);
             const response = await fetchWithAuth('/api/bookings');
             const result: BookingsApiResponse = await response.json();
@@ -173,35 +174,52 @@ export default function DashboardPage(){
                 throw new Error(result?.message || 'Failed to fetch bookings');
             }
 
-            if (result.success && result.data.upcoming) {
-                const now = new Date();
-                const active: Booking[] = [];
-                const upcoming: Booking[] = [];
-
-                result.data.upcoming.forEach(booking => {
-                    const startTime = new Date(booking.start_time);
-                    const endTime = new Date(booking.end_time);
-
-                    if (startTime <= now && endTime > now) {
-                        active.push(booking);
-                    } else if (startTime > now) {
-                        upcoming.push(booking);
-                    }
-                });
-
-                upcoming.sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
-
-                const maxCards = 3;
-                const activeLimited = active.slice(0, maxCards);
-                const remainingSlots = Math.max(maxCards - activeLimited.length, 0);
-                const upcomingLimited = remainingSlots > 0 ? upcoming.slice(0, remainingSlots) : [];
-
-                setActiveBookings(activeLimited);
-                setUpcomingBookings(upcomingLimited);
+            // Handle case where data might be undefined or empty
+            if (!result.data) {
+                setActiveBookings([]);
+                setUpcomingBookings([]);
+                return;
             }
+
+            const now = new Date();
+            const active: Booking[] = [];
+            const upcoming: Booking[] = [];
+
+            // Process upcoming bookings (bookings that haven't ended yet)
+            const upcomingBookings = result.data.upcoming || [];
+
+            upcomingBookings.forEach(booking => {
+                const startTime = new Date(booking.start_time);
+                const endTime = new Date(booking.end_time);
+
+                // Active: currently happening (started and not ended)
+                if (startTime <= now && endTime > now) {
+                    active.push(booking);
+                } 
+                // Upcoming: future bookings (not started yet)
+                else if (startTime > now) {
+                    upcoming.push(booking);
+                }
+                // If booking has ended but is still in "upcoming" array, skip it
+            });
+
+            // Sort upcoming by start time
+            upcoming.sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
+            // Sort active by start time
+            active.sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
+
+            // Limit to 3 cards total (prioritize active, then fill with upcoming)
+            const maxCards = 3;
+            const activeLimited = active.slice(0, maxCards);
+            const remainingSlots = Math.max(maxCards - activeLimited.length, 0);
+            const upcomingLimited = remainingSlots > 0 ? upcoming.slice(0, remainingSlots) : [];
+
+            setActiveBookings(activeLimited);
+            setUpcomingBookings(upcomingLimited);
         } catch (error) {
-            console.error('Error fetching bookings:', error);
-            setBookingError('Failed to fetch bookings');
+            setBookingError(error instanceof Error ? error.message : 'Failed to fetch bookings');
+            setActiveBookings([]);
+            setUpcomingBookings([]);
         } finally {
             setLoading(false);
         }
@@ -236,6 +254,35 @@ export default function DashboardPage(){
             floor: booking.room.wing?.floor || 1
         });
         setShowInviteModal(true);
+    };
+
+    const handleCancel = async (booking: Booking) => {
+        if (!confirm(`Are you sure you want to cancel your booking for ${booking.room.room_number}?`)) {
+            return;
+        }
+
+        // Optimistically update the UI
+        setActiveBookings((prev) => prev.filter((b) => b.id !== booking.id));
+        setUpcomingBookings((prev) => prev.filter((b) => b.id !== booking.id));
+
+        try {
+            const response = await fetchWithAuth(`/api/bookings/${booking.id}`, {
+                method: 'DELETE',
+            });
+
+            const data = await response.json();
+
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || 'Failed to cancel booking');
+            }
+
+            // Refetch bookings to ensure consistency
+            await fetchBookings();
+        } catch (err) {
+            // Refetch on error to restore correct state
+            await fetchBookings();
+            setBookingError(err instanceof Error ? err.message : 'Failed to cancel booking');
+        }
     };
 
     return (
@@ -493,26 +540,37 @@ export default function DashboardPage(){
                         </div>
                     ) : bookingError ? (
                         <div
-                            className="p-6 rounded-2xl text-center"
-                            style={{ backgroundColor: 'var(--color-bg)' }}
+                            className="p-6 rounded-2xl text-center border"
+                            style={{ 
+                                backgroundColor: 'var(--color-surface)',
+                                borderColor: 'var(--color-border)',
+                            }}
                         >
-                            <p style={{ color: 'var(--color-text-muted)' }}>
-                                Failed to fetch bookings
+                            <p style={{ color: 'var(--color-error)' }}>
+                                {bookingError}
                             </p>
                         </div>
                     ) : (
                         <>
                             {activeBookings.length === 0 && upcomingBookings.length === 0 ? (
                                 <div
-                                    className="p-6 rounded-2xl text-center"
-                                    style={{ backgroundColor: 'var(--color-bg)' }}
+                                    className="p-6 rounded-2xl text-center border"
+                                    style={{ 
+                                        backgroundColor: 'var(--color-surface)',
+                                        borderColor: 'var(--color-border)',
+                                    }}
                                 >
                                     <p style={{ color: 'var(--color-text-muted)' }}>
                                         No bookings yet. Book a space to get started!
                                     </p>
                                 </div>
                             ) : (
-                                <div className="flex flex-wrap gap-3">
+                                <div 
+                                    className="grid gap-3"
+                                    style={{
+                                        gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
+                                    }}
+                                >
                                     {/* Active Bookings */}
                                     {activeBookings.map((booking) => (
                                         <BookingCard
@@ -532,6 +590,7 @@ export default function DashboardPage(){
                                             variant="upcoming"
                                             onSeeOnMap={handleSeeOnMapClick}
                                             onInvite={handleInviteClick}
+                                            onCancel={handleCancel}
                                         />
                                     ))}
 
@@ -539,11 +598,11 @@ export default function DashboardPage(){
                                     {(activeBookings.length > 0 || upcomingBookings.length > 0) && (
                                         <button
                                             onClick={() => router.push('/bookings')}
-                                            className="md:hidden w-full py-3 rounded-xl font-semibold text-sm"
+                                            className="md:hidden w-full py-3 rounded-xl font-semibold text-sm border"
                                             style={{
-                                                backgroundColor: 'var(--color-bg)',
+                                                backgroundColor: 'var(--color-surface)',
                                                 color: 'var(--color-primary)',
-                                                border: '1px solid var(--color-border)',
+                                                borderColor: 'var(--color-border)',
                                             }}
                                         >
                                             View All Bookings
