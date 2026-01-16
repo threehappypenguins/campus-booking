@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedClient } from '@/lib/supabaseServer';
 
-export async function DELETE(
+async function cancelBooking(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } | Promise<{ id: string }> }
 ) {
   try {
     const { supabase, user, error: authError } = await getAuthenticatedClient(request);
@@ -14,7 +14,8 @@ export async function DELETE(
       );
     }
 
-    const { id: bookingId } = await params;
+    const resolvedParams = await Promise.resolve(params);
+    const bookingId = resolvedParams?.id;
 
     if (!bookingId) {
       return NextResponse.json(
@@ -74,4 +75,18 @@ export async function DELETE(
       { status: 500 }
     );
   }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  context: { params: { id: string } }
+) {
+  return cancelBooking(request, context);
+}
+
+export async function PATCH(
+  request: NextRequest,
+  context: { params: { id: string } }
+) {
+  return cancelBooking(request, context);
 }
