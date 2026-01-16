@@ -1,7 +1,7 @@
 import { Book, Check, MapPin, PaperPlaneTilt, ProjectorScreen, UserPlus, Users, Wheelchair, CalendarCheck } from 'phosphor-react';
 import type { Booking } from '@/app/api/bookings/route';
 
-type BookingVariant = 'active' | 'upcoming' | 'past';
+type BookingVariant = 'active' | 'upcoming' | 'past' | 'cancelled';
 
 interface BookingCardProps {
     booking: Booking;
@@ -10,6 +10,7 @@ interface BookingCardProps {
     onInvite?: (booking: Booking) => void;
     onCancel?: (booking: Booking) => void;
     onReBook?: (booking: Booking) => void;
+    onDelete?: (booking: Booking) => void;
 }
 
 const formatDate = (dateString: string): { month: string; day: number } => {
@@ -60,6 +61,9 @@ const getHeaderStyle = (variant: BookingVariant) => {
     if (variant === 'active') {
         return { label: 'ACTIVE NOW', backgroundColor: 'var(--color-success)' };
     }
+    if (variant === 'cancelled') {
+        return { label: 'CANCELLED', backgroundColor: 'var(--color-text-muted)' };
+    }
     if (variant === 'past') {
         return { label: 'PAST', backgroundColor: 'var(--color-text-muted)' };
     }
@@ -73,6 +77,7 @@ export default function BookingCard({
     onInvite,
     onCancel,
     onReBook,
+    onDelete,
 }: BookingCardProps) {
     const { month, day } = formatDate(booking.start_time);
     const startTime = formatTime(booking.start_time);
@@ -83,6 +88,13 @@ export default function BookingCard({
     const wingName = booking.room.wing?.name;
     const floor = booking.room.wing?.floor ?? 1;
     const showCapacity = booking.room.workstations !== null && booking.room.workstations !== undefined && booking.room.category !== 'study_space';
+    const isProjectRoom = booking.room.category === 'project_room' || booking.room.category === 'study_space';
+    const bookingTypeLabel = booking.booking_type === 'entire_room' && !isProjectRoom
+        ? 'Private'
+        : booking.booking_type === 'workstation'
+          ? 'Workstation'
+          : null;
+    const inviteDisabled = booking.status === 'cancelled';
 
     return (
         <div
@@ -156,6 +168,38 @@ export default function BookingCard({
                             className="flex flex-wrap gap-2"
                             style={{ minHeight: '32px', marginTop: 'auto' }}
                         >
+                            {bookingTypeLabel && (
+                                <div
+                                    className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold"
+                                    style={
+                                        bookingTypeLabel === 'Private'
+                                            ? {
+                                                  backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                                                  color: '#2563EB',
+                                                  border: '1px solid rgba(59, 130, 246, 0.35)',
+                                              }
+                                            : {
+                                                  backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                                                  color: '#059669',
+                                                  border: '1px solid rgba(16, 185, 129, 0.35)',
+                                              }
+                                    }
+                                >
+                                    <span>{bookingTypeLabel}</span>
+                                </div>
+                            )}
+                            {isProjectRoom && (
+                                <div
+                                    className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold"
+                                    style={{
+                                        backgroundColor: 'rgba(245, 158, 11, 0.15)',
+                                        color: '#D97706',
+                                        border: '1px solid rgba(245, 158, 11, 0.35)',
+                                    }}
+                                >
+                                    <span>Project Room</span>
+                                </div>
+                            )}
                             {showCapacity && (
                                 <div
                                     className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold"
@@ -240,7 +284,7 @@ export default function BookingCard({
                     </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: (onInvite || onReBook) ? '1fr 1fr' : '1fr', gap: '0.75rem' }} className="mb-2">
+                <div style={{ display: 'grid', gridTemplateColumns: (onInvite || onReBook || onDelete) ? '1fr 1fr' : '1fr', gap: '0.75rem' }} className="mb-2">
                     <button
                         onClick={() => onSeeOnMap(booking)}
                         className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
@@ -255,12 +299,19 @@ export default function BookingCard({
                     </button>
                     {onInvite && (
                         <button
-                            onClick={() => onInvite(booking)}
+                            onClick={() => {
+                                if (!inviteDisabled) {
+                                    onInvite(booking);
+                                }
+                            }}
+                            disabled={inviteDisabled}
                             className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
                             style={{
                                 backgroundColor: 'var(--color-bg-muted)',
-                                color: 'var(--color-text)',
+                                color: inviteDisabled ? 'var(--color-text-muted)' : 'var(--color-text)',
                                 border: '1px solid var(--color-border)',
+                                cursor: inviteDisabled ? 'not-allowed' : 'pointer',
+                                opacity: inviteDisabled ? 0.6 : 1,
                             }}
                         >
                             <UserPlus size={16} weight="regular" />
@@ -281,6 +332,20 @@ export default function BookingCard({
                             Re-Book
                         </button>
                     )}
+                    {onDelete && booking.status === 'cancelled' && (
+                        <button
+                            type="button"
+                            onClick={() => onDelete(booking)}
+                            className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
+                            style={{
+                                backgroundColor: 'var(--color-error)',
+                                color: 'white',
+                                border: '1px solid var(--color-error)',
+                            }}
+                        >
+                            Delete Booking
+                        </button>
+                    )}
                 </div>
 
                 {variant === 'active' ? (
@@ -295,16 +360,18 @@ export default function BookingCard({
                         Check In Now
                     </button>
                 ) : (
-                    onCancel && (
-                        <button
-                            type="button"
-                            onClick={() => onCancel(booking)}
-                            className="w-full py-3 rounded-xl font-bold text-white transition"
-                            style={{ backgroundColor: 'var(--color-error)' }}
-                        >
-                            Cancel Booking
-                        </button>
-                    )
+                    <>
+                        {onCancel && booking.status === 'active' && (
+                            <button
+                                type="button"
+                                onClick={() => onCancel(booking)}
+                                className="w-full py-3 rounded-xl font-bold text-white transition"
+                                style={{ backgroundColor: 'var(--color-error)' }}
+                            >
+                                Cancel Booking
+                            </button>
+                        )}
+                    </>
                 )}
             </div>
         </div>

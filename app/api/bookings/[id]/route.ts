@@ -77,11 +77,97 @@ async function cancelBooking(
   }
 }
 
+async function deleteBooking(
+  request: NextRequest,
+  { params }: { params: { id: string } | Promise<{ id: string }> }
+) {
+  try {
+    const { supabase, user, error: authError } = await getAuthenticatedClient(request);
+    if (!supabase || !user) {
+      return NextResponse.json(
+        { success: false, message: authError || 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    const resolvedParams = await Promise.resolve(params);
+    const bookingId = resolvedParams?.id;
+
+    if (!bookingId) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Booking ID is required',
+        },
+        { status: 400 }
+      );
+    }
+
+    const { data: booking, error: bookingError } = await supabase
+      .from('bookings')
+      .select('id, status')
+      .eq('id', bookingId)
+      .eq('user_id', user.id)
+      .single();
+
+    if (bookingError || !booking) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Booking not found',
+        },
+        { status: 404 }
+      );
+    }
+
+    if (booking.status !== 'cancelled') {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Only cancelled bookings can be deleted',
+        },
+        { status: 400 }
+      );
+    }
+
+    const { error: deleteError } = await supabase
+      .from('bookings')
+      .delete()
+      .eq('id', bookingId)
+      .eq('user_id', user.id);
+
+    if (deleteError) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Failed to delete booking',
+          error: deleteError.message,
+        },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Booking deleted successfully',
+    });
+  } catch (error) {
+    console.error('Unexpected error:', error);
+    return NextResponse.json(
+      {
+        success: false,
+        message: 'An unexpected error occurred',
+      },
+      { status: 500 }
+    );
+  }
+}
+
 export async function DELETE(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  return cancelBooking(request, context);
+  return deleteBooking(request, context);
 }
 
 export async function PATCH(

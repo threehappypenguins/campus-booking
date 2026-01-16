@@ -10,6 +10,7 @@ export interface Booking {
   booking_type?: 'workstation' | 'entire_room';
   workstations_booked?: number | null; // Optional - not in database schema
   used_seats?: number; // Maximum concurrent bookings during this booking's time period
+  can_rebook?: boolean; // Optional - calculated for cancelled bookings
   room: {
     id: string;
     room_number: string;
@@ -33,6 +34,12 @@ type BookingQueryResult = {
   end_time: string;
 };
 
+type MaxConcurrentResult = {
+  maxConcurrent: number;
+  hasEntireRoom: boolean;
+  overlappingBookings: BookingQueryResult[];
+};
+
 // Helper function to calculate maximum concurrent bookings during a time period
 // Optimized: Makes a single query instead of one per 30-minute block
 async function getMaxConcurrentBookings(
@@ -42,7 +49,7 @@ async function getMaxConcurrentBookings(
   startTime: string,
   endTime: string,
   excludeBookingId?: string
-): Promise<number> {
+): Promise<MaxConcurrentResult> {
   const start = new Date(startTime);
   const end = new Date(endTime);
   const capacity = roomCapacity || 0;
@@ -57,7 +64,7 @@ async function getMaxConcurrentBookings(
     .gt('end_time', start.toISOString());
   
   if (error || !overlappingBookings) {
-    return 0;
+    return { maxConcurrent: 0, hasEntireRoom: false, overlappingBookings: [] };
   }
   
   // Filter out the current booking if provided
@@ -69,7 +76,11 @@ async function getMaxConcurrentBookings(
   const hasEntireRoom = bookings.some((b: BookingQueryResult) => b.booking_type === 'entire_room');
   
   if (hasEntireRoom) {
-    return capacity;
+    return {
+      maxConcurrent: capacity,
+      hasEntireRoom: true,
+      overlappingBookings: bookings,
+    };
   }
   
   // Generate 30-minute blocks and calculate max concurrent in memory
@@ -104,7 +115,11 @@ async function getMaxConcurrentBookings(
     maxConcurrent = Math.max(maxConcurrent, workstationCount);
   }
   
-  return maxConcurrent;
+  return {
+    maxConcurrent,
+    hasEntireRoom: false,
+    overlappingBookings: bookings,
+  };
 }
 
 export async function GET(request: NextRequest) {
@@ -221,7 +236,7 @@ export async function GET(request: NextRequest) {
           )
         `)
         .eq('user_id', user.id)
-        .eq('status', 'active')
+        .in('status', ['active', 'cancelled', 'completed'])
         .order('start_time', { ascending: true });
 
       if (queryError) {
@@ -276,7 +291,7 @@ export async function GET(request: NextRequest) {
 
         // Calculate maximum concurrent bookings during this booking's time period
         // This returns the count of OTHER bookings (excluding this one)
-        const otherBookingsCount = await getMaxConcurrentBookings(
+        const { maxConcurrent, hasEntireRoom, overlappingBookings } = await getMaxConcurrentBookings(
           supabase,
           roomData.id,
           roomData.workstations,
@@ -289,12 +304,28 @@ export async function GET(request: NextRequest) {
         // Also handle entire_room bookings - if this booking is entire_room, used = capacity
         let usedSeats: number;
         if (booking.booking_type === 'entire_room' && roomData.workstations) {
-          usedSeats = roomData.workstations; // Entire room = full capacity
+          if (booking.status === 'active') {
+            usedSeats = roomData.workstations; // Entire room = full capacity
+          } else if (hasEntireRoom) {
+            usedSeats = roomData.workstations;
+          } else {
+            usedSeats = maxConcurrent;
+          }
         } else {
-          usedSeats = otherBookingsCount + 1; // Other bookings + this booking
+          usedSeats = booking.status === 'active' ? maxConcurrent + 1 : maxConcurrent;
         }
 
         const endTime = new Date(booking.end_time);
+        const startTime = new Date(booking.start_time);
+        let canRebook = false;
+        if (booking.status === 'cancelled' && endTime > now) {
+          if (booking.booking_type === 'entire_room') {
+            canRebook = overlappingBookings.length === 0;
+          } else if (booking.booking_type === 'workstation') {
+            const capacity = roomData.workstations ?? 0;
+            canRebook = capacity > 0 && !hasEntireRoom && maxConcurrent < capacity;
+          }
+        }
         const bookingData: Booking = {
           id: booking.id,
           title: 'Student Booking', // Default title since column doesn't exist in DB
@@ -302,6 +333,7 @@ export async function GET(request: NextRequest) {
           booking_type: booking.booking_type,
           workstations_booked: booking.booking_type === 'entire_room' ? null : 1, // Default since column doesn't exist
           used_seats: usedSeats,
+          can_rebook: booking.status === 'cancelled' ? canRebook : undefined,
           start_time: booking.start_time,
           end_time: booking.end_time,
           room: {
@@ -421,6 +453,35 @@ export async function POST(request: NextRequest) {
           message: 'endTime must be after startTime',
         },
         { status: 400 }
+      );
+    }
+
+    const { data: overlappingUserBookings, error: userOverlapError } = await supabase
+      .from('bookings')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('status', 'active')
+      .lt('start_time', endDateTime.toISOString())
+      .gt('end_time', startDateTime.toISOString());
+
+    if (userOverlapError) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Failed to validate booking',
+          error: userOverlapError.message,
+        },
+        { status: 500 }
+      );
+    }
+
+    if (overlappingUserBookings && overlappingUserBookings.length > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'You already have a booking during this time. Please choose a different time.',
+        },
+        { status: 409 }
       );
     }
 

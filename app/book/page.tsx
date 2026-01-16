@@ -30,6 +30,8 @@ interface AvailabilityData {
   hasAnyBookings: boolean;
   hasClassConflict?: boolean;
   classConflictMessage?: string;
+  hasUserConflict?: boolean;
+  userConflictMessage?: string;
 }
 
 function NewBookingPageContent() {
@@ -42,6 +44,7 @@ function NewBookingPageContent() {
   const dateParam = searchParams.get('date') || '';
   const startTimeParam = searchParams.get('startTime') || '';
   const endTimeParam = searchParams.get('endTime') || '';
+  const cancelIdParam = searchParams.get('cancelId') || '';
 
   const [roomId, setRoomId] = useState<string>('');
   const [roomDetails, setRoomDetails] = useState<RoomDetails | null>(null);
@@ -58,6 +61,20 @@ function NewBookingPageContent() {
   const [creatingBooking, setCreatingBooking] = useState(false);
   const [showMapModal, setShowMapModal] = useState(false);
   const [mapRoomId, setMapRoomId] = useState<string | null>(null);
+
+  const deleteCancelledBooking = async () => {
+    if (!cancelIdParam) {
+      return;
+    }
+
+    try {
+      await fetchWithAuth(`/api/bookings/${cancelIdParam}`, {
+        method: 'DELETE',
+      });
+    } catch (err) {
+      console.warn('Failed to delete cancelled booking after rebook:', err);
+    }
+  };
 
   // Fetch room details - handle both roomId (UUID) and room (room number)
   useEffect(() => {
@@ -343,6 +360,8 @@ function NewBookingPageContent() {
         throw new Error(result.message || result.error || 'Failed to create booking');
       }
 
+      await deleteCancelledBooking();
+
       // Show success message and redirect
       alert('Booking created successfully!');
       router.push('/bookings');
@@ -442,6 +461,8 @@ function NewBookingPageContent() {
         });
         throw new Error(result.message || result.error || 'Failed to create booking');
       }
+
+      await deleteCancelledBooking();
 
       // Show success message and redirect
       alert('Private booking created successfully!');
@@ -740,7 +761,25 @@ function NewBookingPageContent() {
               <h2 className="text-xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>Availability</h2>
               
               <div className="space-y-3">
-                {availability.hasClassConflict ? (
+                {availability.hasUserConflict ? (
+                  <div 
+                    className="flex items-center gap-3 p-4 rounded-lg border"
+                    style={{ 
+                      backgroundColor: 'rgba(239, 68, 68, 0.1)', 
+                      borderColor: 'var(--color-error)' 
+                    }}
+                  >
+                    <XCircle size={24} weight="fill" style={{ color: 'var(--color-error)' }} />
+                    <div>
+                      <div className="font-semibold" style={{ color: 'var(--color-error)' }}>
+                        {availability.userConflictMessage || 'You already have a booking during this time'}
+                      </div>
+                      <div className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
+                        Please choose a different time slot
+                      </div>
+                    </div>
+                  </div>
+                ) : availability.hasClassConflict ? (
                   <div 
                     className="flex items-center gap-3 p-4 rounded-lg border"
                     style={{ 

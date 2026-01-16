@@ -275,12 +275,51 @@ export default function BookingsPage() {
     router.push(`/book?roomId=${booking.room.id}&date=${targetDate}&startTime=${startTime}&endTime=${endTime}`);
   };
 
+  const handleReBookCancelled = (booking: Booking) => {
+    const bookingDate = new Date(booking.start_time).toISOString().split('T')[0];
+    const startTime = new Date(booking.start_time).toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+    const endTime = new Date(booking.end_time).toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+
+    router.push(
+      `/book?roomId=${booking.room.id}&date=${bookingDate}&startTime=${startTime}&endTime=${endTime}&cancelId=${booking.id}`
+    );
+  };
+
+  const handleDeleteCancelled = async (booking: Booking) => {
+    if (!confirm(`Delete cancelled booking for ${booking.room.room_number}? This cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      const response = await fetchWithAuth(`/api/bookings/${booking.id}`, {
+        method: 'DELETE',
+      });
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || 'Failed to delete booking');
+      }
+
+      await fetchBookings();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete booking');
+    }
+  };
+
   const now = new Date();
   const activeBookings = bookings.upcoming
-    .filter((booking) => new Date(booking.start_time) <= now && new Date(booking.end_time) > now)
+    .filter((booking) => booking.status === 'active' && new Date(booking.start_time) <= now && new Date(booking.end_time) > now)
     .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
   const upcomingBookings = bookings.upcoming
-    .filter((booking) => new Date(booking.start_time) > now)
+    .filter((booking) => (booking.status === 'active' ? new Date(booking.start_time) > now : true))
     .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
   const allBookingsCount = bookings.upcoming.length + bookings.past.length;
   const upcomingCount = upcomingBookings.length; // Only future bookings, not including active
@@ -417,10 +456,12 @@ export default function BookingsPage() {
                         <BookingCard
                           key={booking.id}
                           booking={booking}
-                          variant="upcoming"
+                          variant={booking.status === 'cancelled' ? 'cancelled' : 'upcoming'}
                           onSeeOnMap={handleSeeOnMapClick}
                           onInvite={handleInviteClick}
                           onCancel={handleCancel}
+                          onReBook={booking.status === 'cancelled' && booking.can_rebook ? handleReBookCancelled : undefined}
+                          onDelete={booking.status === 'cancelled' ? handleDeleteCancelled : undefined}
                         />
                       ))}
                     </div>
@@ -442,9 +483,10 @@ export default function BookingsPage() {
                         <BookingCard
                           key={booking.id}
                           booking={booking}
-                          variant="past"
+                          variant={booking.status === 'cancelled' ? 'cancelled' : 'past'}
                           onSeeOnMap={handleSeeOnMapClick}
-                          onReBook={handleReBook}
+                          onReBook={booking.status === 'cancelled' ? (booking.can_rebook ? handleReBookCancelled : undefined) : handleReBook}
+                          onDelete={booking.status === 'cancelled' ? handleDeleteCancelled : undefined}
                         />
                       ))}
                     </div>
@@ -469,10 +511,12 @@ export default function BookingsPage() {
                     <BookingCard
                       key={booking.id}
                       booking={booking}
-                      variant="upcoming"
+                      variant={booking.status === 'cancelled' ? 'cancelled' : 'upcoming'}
                       onSeeOnMap={handleSeeOnMapClick}
                       onInvite={handleInviteClick}
                       onCancel={handleCancel}
+                      onReBook={booking.status === 'cancelled' && booking.can_rebook ? handleReBookCancelled : undefined}
+                      onDelete={booking.status === 'cancelled' ? handleDeleteCancelled : undefined}
                     />
                   ))}
                 </div>
@@ -495,9 +539,10 @@ export default function BookingsPage() {
                     <BookingCard
                       key={booking.id}
                       booking={booking}
-                      variant="past"
+                      variant={booking.status === 'cancelled' ? 'cancelled' : 'past'}
                       onSeeOnMap={handleSeeOnMapClick}
-                      onReBook={handleReBook}
+                      onReBook={booking.status === 'cancelled' ? (booking.can_rebook ? handleReBookCancelled : undefined) : handleReBook}
+                      onDelete={booking.status === 'cancelled' ? handleDeleteCancelled : undefined}
                     />
                   ))}
                 </div>

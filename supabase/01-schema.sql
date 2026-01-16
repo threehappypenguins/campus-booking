@@ -240,10 +240,24 @@ DECLARE
     v_allows_entire_room BOOLEAN;
     v_available_workstations INTEGER;
     v_has_any_booking BOOLEAN;
+    v_has_user_overlap BOOLEAN;
 BEGIN
     -- Only validate active bookings
     IF NEW.status != 'active' THEN
         RETURN NEW;
+    END IF;
+
+    -- Prevent a user from booking overlapping times in any room
+    SELECT EXISTS (
+        SELECT 1 FROM bookings
+        WHERE user_id = NEW.user_id
+        AND status = 'active'
+        AND tstzrange(start_time, end_time) && tstzrange(NEW.start_time, NEW.end_time)
+        AND (NEW.id IS NULL OR id != NEW.id)
+    ) INTO v_has_user_overlap;
+
+    IF v_has_user_overlap THEN
+        RAISE EXCEPTION 'User already has an active booking during this time';
     END IF;
     
     -- Get room information
