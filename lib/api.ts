@@ -1,14 +1,42 @@
 import { supabase } from '@/lib/supabase';
 
 const TOKEN_REFRESH_LEEWAY_SECONDS = 60;
+let refreshPromise: Promise<string | null> | null = null;
+
+async function clearStaleSession() {
+  try {
+    await supabase.auth.signOut({ scope: 'local' });
+  } catch (error) {
+    console.warn('Failed to clear session:', error);
+  }
+}
 
 async function refreshAccessToken(): Promise<string | null> {
-  const { data, error } = await supabase.auth.refreshSession();
-  if (error) {
-    console.error('Failed to refresh session:', error);
-    return null;
+  if (refreshPromise) {
+    return refreshPromise;
   }
-  return data.session?.access_token ?? null;
+
+  refreshPromise = (async () => {
+    const { data, error } = await supabase.auth.refreshSession();
+    if (error) {
+      console.error('Failed to refresh session:', error);
+      const message = error.message || '';
+      if (
+        message.includes('Invalid Refresh Token') ||
+        message.includes('Auth session missing')
+      ) {
+        await clearStaleSession();
+      }
+      return null;
+    }
+    return data.session?.access_token ?? null;
+  })();
+
+  try {
+    return await refreshPromise;
+  } finally {
+    refreshPromise = null;
+  }
 }
 
 export async function getAccessToken(): Promise<string | null> {
@@ -19,7 +47,7 @@ export async function getAccessToken(): Promise<string | null> {
 
   const session = data.session;
   if (!session) {
-    return refreshAccessToken();
+    return null;
   }
 
   const expiresAtSeconds = session.expires_at ?? 0;
