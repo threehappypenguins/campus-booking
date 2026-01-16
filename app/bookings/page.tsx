@@ -401,10 +401,15 @@ export default function BookingsPage() {
 
   const now = new Date();
   const activeBookings = bookings.upcoming
-    .filter((booking) => booking.status === 'active' && new Date(booking.start_time) <= now && new Date(booking.end_time) > now)
+    .filter((booking) => (booking.status === 'active' || booking.status === 'checked-in') && new Date(booking.start_time) <= now && new Date(booking.end_time) > now)
     .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
   const upcomingBookings = bookings.upcoming
-    .filter((booking) => (booking.status === 'active' ? new Date(booking.start_time) > now : true))
+    .filter((booking) => {
+      if (booking.status === 'active' || booking.status === 'checked-in') {
+        return new Date(booking.start_time) > now;
+      }
+      return true;
+    })
     .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
   const cancelledBookings = [...bookings.upcoming, ...bookings.past]
     .filter((booking) => booking.status === 'cancelled')
