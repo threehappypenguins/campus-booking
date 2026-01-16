@@ -123,6 +123,11 @@ export default function ChatbotWidget() {
     setPosition(next);
   };
 
+  const resetPosition = () => {
+    positionRef.current = { x: null, y: null };
+    setPosition({ x: null, y: null });
+  };
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const raw = window.sessionStorage.getItem(storageKey);
@@ -139,7 +144,7 @@ export default function ChatbotWidget() {
       if (typeof parsed.isOpen === 'boolean') {
         setIsOpen(parsed.isOpen);
       }
-      setPositionSafe({ x: null, y: null });
+      resetPosition();
       closedPositionRef.current = null;
     } catch (error) {
       // Ignore invalid stored state
