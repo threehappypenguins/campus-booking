@@ -112,8 +112,11 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
           date: availabilityParams.date,
           startTime: availabilityParams.startTime,
           endTime: availabilityParams.endTime,
+          ignoreUserConflict: 'true',
         });
-        const availabilityRes = await fetch(`/api/availability?${params.toString()}`);
+        const availabilityRes = await fetchWithAuth(
+          `/api/bookings/check-availability?${params.toString()}`
+        );
         const availabilityData = await availabilityRes.json();
         const availableSpaces = availabilityData?.data?.availableSpaces ?? 0;
         const workstations = availabilityData?.data?.workstations ?? 0;

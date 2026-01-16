@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useCurrentUser } from '@/app/hooks/useAuth';
+import { fetchWithAuth } from '@/lib/api';
 
 type SharedBooking = {
   booking_id: string;
@@ -90,7 +91,7 @@ export default function SharedBookingPage() {
   }, [token]);
 
   useEffect(() => {
-    if (!booking || !availabilityParams) {
+    if (!booking || !availabilityParams || !user) {
       return;
     }
 
@@ -105,7 +106,7 @@ export default function SharedBookingPage() {
           startTime: availabilityParams.startTime,
           endTime: availabilityParams.endTime,
         });
-        const res = await fetch(`/api/availability?${params.toString()}`);
+        const res = await fetchWithAuth(`/api/bookings/check-availability?${params.toString()}`);
         const data = await res.json();
         if (res.ok && data?.data) {
           setAvailability({
@@ -126,7 +127,7 @@ export default function SharedBookingPage() {
         clearInterval(intervalId);
       }
     };
-  }, [availabilityParams, booking]);
+  }, [availabilityParams, booking, user]);
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -184,8 +185,9 @@ export default function SharedBookingPage() {
     );
   }
 
-  const hasWorkstations = (availability?.workstations ?? 0) > 0;
-  const hasAvailableWorkstations = (availability?.availableSpaces ?? 0) > 0;
+  const roomHasWorkstations = (booking.workstations ?? 0) > 0;
+  const hasAvailableWorkstations =
+    availability === null ? true : (availability?.availableSpaces ?? 0) > 0;
 
   return (
     <div className="max-w-2xl mx-auto p-8 space-y-6">
@@ -222,7 +224,7 @@ export default function SharedBookingPage() {
 
       {availabilityLoading ? (
         <p style={{ color: 'var(--color-text-muted)' }}>Checking availability...</p>
-      ) : hasWorkstations && hasAvailableWorkstations ? (
+      ) : roomHasWorkstations && hasAvailableWorkstations ? (
         <button
           onClick={handleReserve}
           className="w-full py-3 px-4 rounded-lg font-semibold transition hover:opacity-90"
@@ -230,7 +232,7 @@ export default function SharedBookingPage() {
         >
           Reserve Workstation
         </button>
-      ) : hasWorkstations ? (
+      ) : roomHasWorkstations && availability ? (
         <div
           className="p-4 rounded-lg border"
           style={{
