@@ -114,6 +114,18 @@ export default function SearchPage() {
     const [mapRoomId, setMapRoomId] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<'all' | 'Classroom' | 'Lab' | 'Project Room'>('all');
 
+    const calculateEndTime = (start: string, durationHoursStr: string): string => {
+        const [hours, minutes] = start.split(':').map(Number);
+        const durationHours = parseFloat(durationHoursStr);
+        const endHours = hours + Math.floor(durationHours);
+        const endMinutes = minutes + ((durationHours % 1) * 60);
+
+        const finalEndHours = endHours + Math.floor(endMinutes / 60);
+        const finalEndMinutes = endMinutes % 60;
+
+        return `${String(finalEndHours).padStart(2, '0')}:${String(finalEndMinutes).padStart(2, '0')}`;
+    };
+
     // Get today's date in YYYY-MM-DD format
     const today = new Date().toISOString().split('T')[0];
 
@@ -232,6 +244,12 @@ export default function SearchPage() {
         }
     }, [searchDate]);
 
+    // Keep endTime in sync with selected start time and duration
+    useEffect(() => {
+        if (!searchTime || !duration) return;
+        setEndTime(calculateEndTime(searchTime, duration));
+    }, [searchTime, duration]);
+
     // Auto-search when hasAutoSearched flag is set and all required state is ready
     useEffect(() => {
         if (hasAutoSearched && searchDate && wing && searchTime && endTime) {
@@ -276,20 +294,10 @@ export default function SearchPage() {
         setError(null);
 
         try {
-            // Use endTime from state if available, otherwise calculate from duration
-            let finalEndTime = endTime;
-            if (!finalEndTime || finalEndTime === searchTime) {
-                // Recalculate end time based on start time and duration
-                const [hours, minutes] = searchTime.split(':').map(Number);
-                const durationHours = parseFloat(duration);
-                const endHours = hours + Math.floor(durationHours);
-                const endMinutes = minutes + ((durationHours % 1) * 60);
-
-                const finalEndHours = endHours + Math.floor(endMinutes / 60);
-                const finalEndMinutes = endMinutes % 60;
-
-                finalEndTime = `${String(finalEndHours).padStart(2, '0')}:${String(finalEndMinutes).padStart(2, '0')}`;
-                setEndTime(finalEndTime); // Update state with calculated end time
+            // Always derive end time from start time + duration to avoid stale state
+            const finalEndTime = calculateEndTime(searchTime, duration);
+            if (finalEndTime !== endTime) {
+                setEndTime(finalEndTime);
             }
 
             const params = new URLSearchParams({

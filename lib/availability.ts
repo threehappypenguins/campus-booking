@@ -92,15 +92,10 @@ export async function isTimeSlotAvailable(
     return false;
   }
 
-  // Block 30 minutes before each class start time (students arrive early)
-  // For each class, check if the requested time overlaps with the 30-minute pre-class period
-  for (const cls of scheduledClasses) {
-    const preClassStart = addMinutes(cls.start, -30);
-    const preClassEnd = cls.start;
-    // Only block if the pre-class period is valid (not before building hours)
-    if (preClassStart >= hours.start && timeOverlaps(startTime, endTime, preClassStart, preClassEnd)) {
-      return false;
-    }
+  // Only block 08:00-08:30 if there is an 08:30 class
+  const has830Class = scheduledClasses.some(cls => cls.start === '08:30');
+  if (has830Class && timeOverlaps(startTime, endTime, '08:00', '08:30')) {
+    return false;
   }
 
   // Get booked slots from database
@@ -136,20 +131,13 @@ export async function calculateAvailableSlots(
   const scheduledClasses = getScheduledClassesForDate(room, date);
   const bookedSlots = await getBookedSlotsForDate(room, date);
   
-  // Create pre-class blocking slots (30 minutes before each class)
-  const preClassSlots: TimeSlot[] = scheduledClasses
-    .map(cls => {
-      const preClassStart = addMinutes(cls.start, -30);
-      // Only add pre-class slot if it's within building hours
-      if (preClassStart >= hours.start) {
-        return { start: preClassStart, end: cls.start };
-      }
-      return null;
-    })
-    .filter((slot): slot is TimeSlot => slot !== null);
+  // Create morning blackout slot (08:00-08:30) only if there is an 08:30 class
+  const morningBlackoutSlots: TimeSlot[] = scheduledClasses.some(cls => cls.start === '08:30')
+    ? [{ start: '08:00', end: '08:30' }]
+    : [];
   
-  // Combine all blocked slots: classes, pre-class periods, and bookings
-  const allBlockedSlots = [...scheduledClasses, ...preClassSlots, ...bookedSlots].sort((a, b) => 
+  // Combine all blocked slots: classes, morning blackout (if any), and bookings
+  const allBlockedSlots = [...scheduledClasses, ...morningBlackoutSlots, ...bookedSlots].sort((a, b) => 
     a.start.localeCompare(b.start)
   );
 
@@ -163,7 +151,7 @@ export async function calculateAvailableSlots(
       return [];
     }
 
-    // Check if overlaps with any blocked slot (includes pre-class periods)
+    // Check if overlaps with any blocked slot
     const conflicts = allBlockedSlots.some(blocked =>
       timeOverlaps(filterStartTime, filterEndTime, blocked.start, blocked.end)
     );
@@ -185,7 +173,7 @@ export async function calculateAvailableSlots(
       return [];
     }
 
-    // Check if overlaps with any blocked slot (includes pre-class periods)
+    // Check if overlaps with any blocked slot
     const conflicts = allBlockedSlots.some(blocked =>
       timeOverlaps(filterStartTime, filterEndTimeCalc, blocked.start, blocked.end)
     );
@@ -259,7 +247,7 @@ export function has0830Class(room: string, date: string): boolean {
   return scheduledClasses.some(cls => cls.start === '08:30');
 }
 
-// Get all pre-class blocking slots (30 minutes before each class) for a room on a date
+// Get morning blackout slots (08:00-08:30) when a room has an 08:30 class
 export function getPreClassBlockingSlots(room: string, date: string): TimeSlot[] {
   const dayOfWeek = getDayOfWeek(date);
   const hours = BUILDING_HOURS.getHours(dayOfWeek);
@@ -268,14 +256,15 @@ export function getPreClassBlockingSlots(room: string, date: string): TimeSlot[]
   }
   
   const scheduledClasses = getScheduledClassesForDate(room, date);
-  return scheduledClasses
-    .map(cls => {
-      const preClassStart = addMinutes(cls.start, -30);
-      // Only add pre-class slot if it's within building hours
-      if (preClassStart >= hours.start) {
-        return { start: preClassStart, end: cls.start };
-      }
-      return null;
-    })
-    .filter((slot): slot is TimeSlot => slot !== null);
+  // Only return the morning blackout slot for 08:30 classes
+  const has830Class = scheduledClasses.some(cls => cls.start === '08:30');
+  if (!has830Class) {
+    return [];
+  }
+
+  if ('08:00' < hours.start || '08:30' > hours.end) {
+    return [];
+  }
+
+  return [{ start: '08:00', end: '08:30' }];
 }

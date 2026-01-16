@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedClient } from '@/lib/supabaseServer';
-import { getScheduledClassesForDate, timeOverlaps, addMinutes } from '@/lib/availability';
+import { getScheduledClassesForDate, timeOverlaps } from '@/lib/availability';
 
 export async function GET(request: NextRequest) {
   try {
@@ -124,16 +124,11 @@ export async function GET(request: NextRequest) {
       return timeOverlaps(startTime, endTime, classSlot.start, classSlot.end);
     });
 
-    // Also check for pre-class blocking (30 minutes before each class)
-    const hasPreClassConflict = scheduledClasses.some(classSlot => {
-      const preClassStart = addMinutes(classSlot.start, -30);
-      const preClassEnd = classSlot.start;
-      return timeOverlaps(startTime, endTime, preClassStart, preClassEnd);
-    });
+    const has830Class = scheduledClasses.some(classSlot => classSlot.start === '08:30');
+    const hasMorningBlackout = has830Class && timeOverlaps(startTime, endTime, '08:00', '08:30');
 
-    // If there's a class or pre-class period conflict, room is unavailable
-    if (hasClassConflict || hasPreClassConflict) {
-      const conflictType = hasClassConflict ? 'class' : 'pre-class';
+    // If there's a class or morning blackout conflict, room is unavailable
+    if (hasClassConflict || hasMorningBlackout) {
       return NextResponse.json({
         success: true,
         data: {
@@ -145,7 +140,7 @@ export async function GET(request: NextRequest) {
           hasClassConflict: true,
           classConflictMessage: hasClassConflict 
             ? 'Class in session during this time' 
-            : 'Pre-class period (30 minutes before class)',
+            : 'Morning blackout (08:00-08:30 for 08:30 class)',
         },
       });
     }
@@ -203,15 +198,11 @@ export async function GET(request: NextRequest) {
         return timeOverlaps(blockStartTime, blockEndTime, classSlot.start, classSlot.end);
       });
 
-      // Check for pre-class blocking (30 minutes before each class)
-      const hasPreClassInBlock = scheduledClasses.some(classSlot => {
-        const preClassStart = addMinutes(classSlot.start, -30);
-        const preClassEnd = classSlot.start;
-        return timeOverlaps(blockStartTime, blockEndTime, preClassStart, preClassEnd);
-      });
+      const hasMorningBlackoutInBlock = has830Class &&
+        timeOverlaps(blockStartTime, blockEndTime, '08:00', '08:30');
 
-      // If there's a class or pre-class period in this block, room is unavailable
-      if (hasClassInBlock || hasPreClassInBlock) {
+      // If there's a class or morning blackout in this block, room is unavailable
+      if (hasClassInBlock || hasMorningBlackoutInBlock) {
         minAvailableSpaces = 0;
         canBookSpace = false;
         canBookPrivate = false;
@@ -263,30 +254,14 @@ export async function GET(request: NextRequest) {
     const hasAnyClasses = scheduledClasses.length > 0 && scheduledClasses.some(classSlot => {
       return timeOverlaps(startTime, endTime, classSlot.start, classSlot.end);
     });
-    
-    // Also check pre-class periods for private booking
-    const hasPreClassPeriod = scheduledClasses.some(classSlot => {
-      const preClassStart = addMinutes(classSlot.start, -30);
-      const preClassEnd = classSlot.start;
-      return timeOverlaps(startTime, endTime, preClassStart, preClassEnd);
-    });
 
     // Determine if there's a class conflict in any block
-    const hasClassConflictInBlocks = scheduledClasses.some(classSlot => {
-      // Check if class overlaps with the overall time range
-      if (timeOverlaps(startTime, endTime, classSlot.start, classSlot.end)) {
-        return true;
-      }
-      // Check pre-class period
-      const preClassStart = addMinutes(classSlot.start, -30);
-      const preClassEnd = classSlot.start;
-      return timeOverlaps(startTime, endTime, preClassStart, preClassEnd);
-    });
+    const hasClassConflictInBlocks = hasClassConflict || hasMorningBlackout;
 
     // For rooms with 0 capacity (project rooms), canBookSpace is always false
     // They can only be booked as private (entire_room)
     const finalCanBookSpace = capacity > 0 ? (canBookSpace && minAvailableSpaces > 0) : false;
-    const finalCanBookPrivate = canBookPrivate && !hasAnyBookings && !hasAnyClasses && !hasPreClassPeriod;
+    const finalCanBookPrivate = canBookPrivate && !hasAnyBookings && !hasAnyClasses && !hasMorningBlackout;
     
     return NextResponse.json({
       success: true,
@@ -298,7 +273,7 @@ export async function GET(request: NextRequest) {
         hasAnyBookings, // This refers only to database bookings, not classes
         hasClassConflict: hasClassConflictInBlocks,
         classConflictMessage: hasClassConflictInBlocks 
-          ? (hasAnyClasses ? 'Class in session during this time' : 'Pre-class period (30 minutes before class)')
+          ? (hasAnyClasses ? 'Class in session during this time' : 'Morning blackout (08:00-08:30 for 08:30 class)')
           : undefined,
       },
     });
