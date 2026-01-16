@@ -1,10 +1,34 @@
 'use client';
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 //some phosphor icons used on this landing page
 import { MapPin, Lightning, MapTrifold, SquaresFour } from "phosphor-react";
 import Image from "next/image";
+import { useAuth } from "./hooks/useAuth";
 
 export default function Home() {
+  const router = useRouter();
+  const { user, isLoading } = useAuth({ redirectIfNotAuth: false });
+
+  useEffect(() => {
+    if (!isLoading && user) {
+      router.replace("/dashboard");
+    }
+  }, [isLoading, router, user]);
+
+  if (isLoading) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-[var(--color-primary)]">
+        <p className="text-white/80">Loading...</p>
+      </main>
+    );
+  }
+
+  if (user) {
+    return null;
+  }
+
   return (
     <main className="min-h-screen md:flex md:items-center md:justify-center bg-[var(--color-primary)]">
       {/* Inner block */}
