@@ -204,13 +204,14 @@ export default function DashboardPage(){
             setTotalActiveAndUpcoming(upcomingBookings.length);
 
             upcomingBookings.forEach(booking => {
-                if (booking.status !== 'active') {
+                // Include both 'active' and 'checked-in' bookings
+                if (booking.status !== 'active' && booking.status !== 'checked-in') {
                     return;
                 }
                 const startTime = new Date(booking.start_time);
                 const endTime = new Date(booking.end_time);
 
-                // Active: currently happening (started and not ended)
+                // Active: currently happening (started and not ended) - includes checked-in bookings
                 if (startTime <= now && endTime > now) {
                     active.push(booking);
                 } 
