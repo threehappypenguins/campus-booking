@@ -37,14 +37,15 @@ interface AvailabilityData {
 function NewBookingPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const safeSearchParams = searchParams ?? new URLSearchParams();
   
   // Support both roomId (UUID) and room (room number) parameters
-  const roomIdParam = searchParams.get('roomId') || '';
-  const roomNumberParam = searchParams.get('room') || '';
-  const dateParam = searchParams.get('date') || '';
-  const startTimeParam = searchParams.get('startTime') || '';
-  const endTimeParam = searchParams.get('endTime') || '';
-  const cancelIdParam = searchParams.get('cancelId') || '';
+  const roomIdParam = safeSearchParams.get('roomId') || '';
+  const roomNumberParam = safeSearchParams.get('room') || '';
+  const dateParam = safeSearchParams.get('date') || '';
+  const startTimeParam = safeSearchParams.get('startTime') || '';
+  const endTimeParam = safeSearchParams.get('endTime') || '';
+  const cancelIdParam = safeSearchParams.get('cancelId') || '';
 
   const [roomId, setRoomId] = useState<string>('');
   const [roomDetails, setRoomDetails] = useState<RoomDetails | null>(null);

@@ -136,7 +136,8 @@ interface Booking {
 function InteractiveMapPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const pathname = usePathname();
+  const safeSearchParams = searchParams ?? new URLSearchParams();
+  const pathname = usePathname() ?? '';
   
   // Convert 24-hour format (HH:mm) to 12-hour format for display
   const convertTo12Hour = (time24: string): string => {
@@ -148,11 +149,11 @@ function InteractiveMapPageContent() {
   };
 
   // Initialize state from URL parameters
-  const [wing, setWing] = useState<string>(searchParams.get('wing') || '');
-  const [floor, setFloor] = useState<string>(searchParams.get('floor') || '');
-  const [date, setDate] = useState<string>(searchParams.get('date') || '');
+  const [wing, setWing] = useState<string>(safeSearchParams.get('wing') || '');
+  const [floor, setFloor] = useState<string>(safeSearchParams.get('floor') || '');
+  const [date, setDate] = useState<string>(safeSearchParams.get('date') || '');
   const [startTime, setStartTime] = useState<string>(() => {
-    const urlStartTime = searchParams.get('startTime');
+    const urlStartTime = safeSearchParams.get('startTime');
     return urlStartTime ? convertTo12Hour(urlStartTime) : '';
   });
   const [duration, setDuration] = useState<string>('0.5');
@@ -166,7 +167,7 @@ function InteractiveMapPageContent() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   // On mobile: show menu by default when map isn't displayed, hide when map is displayed
   // If startTime is in URL (e.g., coming back from booking), show map by default on mobile (hide menu)
-  const hasStartTimeInUrl = !!searchParams.get('startTime');
+  const hasStartTimeInUrl = !!safeSearchParams.get('startTime');
   const [showMenu, setShowMenu] = useState<boolean | null>(hasStartTimeInUrl ? false : null); // null = auto based on floor, true/false = manual override
   
   // Pan and zoom state

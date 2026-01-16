@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase';
 export default function LoginPageContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
+    const safeSearchParams = searchParams ?? new URLSearchParams();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -16,7 +17,7 @@ export default function LoginPageContent() {
 
     // Get the return URL from query params on mount
     useEffect(() => {
-        const url = searchParams.get('returnUrl');
+        const url = safeSearchParams.get('returnUrl');
         if (url) {
             setReturnUrl(url);
         }

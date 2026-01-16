@@ -12,7 +12,7 @@ interface AppShellProps {
 }
 
 export default function AppShell({ user, children }: AppShellProps) {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '';
   const router = useRouter();
 
   const navItems = [

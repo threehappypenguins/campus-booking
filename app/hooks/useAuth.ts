@@ -14,7 +14,7 @@ import { supabase } from '@/lib/supabase';
 export function useAuth(options: { redirectIfNotAuth?: boolean; skip?: boolean } = {}) {
   const { redirectIfNotAuth = true, skip = false } = options;
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '';
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
