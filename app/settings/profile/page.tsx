@@ -46,12 +46,19 @@ export default function ProfilePage() {
         <button
           type="button"
           onClick={() => router.push("/settings")}
-          className="p-2 -ml-2 hover:bg-gray-100 rounded-lg transition-colors"
+          className="p-2 -ml-2 rounded-lg transition-colors"
+          style={{ color: 'var(--color-text-muted)' }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.backgroundColor = 'var(--color-bg-muted)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.backgroundColor = 'transparent';
+          }}
           aria-label="Back to settings"
         >
-          <ArrowLeft size={24} className="text-gray-600" />
+          <ArrowLeft size={24} />
         </button>
-        <h1 className="text-xl font-semibold text-color-text">
+        <h1 className="text-xl font-semibold" style={{ color: 'var(--color-text)' }}>
           Profile Information
         </h1>
       </div>
@@ -64,10 +71,21 @@ export default function ProfilePage() {
           </div>
           <button
             type="button"
-            className="absolute bottom-0 right-0 h-8 w-8 rounded-full bg-white border-2 border-gray-200 flex items-center justify-center hover:bg-gray-50 transition-colors"
+            className="absolute bottom-0 right-0 h-8 w-8 rounded-full border-2 flex items-center justify-center transition-colors"
+            style={{
+              backgroundColor: 'var(--color-bg)',
+              borderColor: 'var(--color-border)',
+              color: 'var(--color-text-muted)',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = 'var(--color-bg-muted)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = 'var(--color-bg)';
+            }}
             aria-label="Change photo"
           >
-            <User size={16} className="text-gray-600" />
+            <User size={16} />
           </button>
         </div>
       </section>
@@ -76,7 +94,7 @@ export default function ProfilePage() {
       <div className="space-y-6">
         {/* Personal Information */}
         <section className="space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+          <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>
             Personal Information
           </h2>
 
@@ -111,7 +129,7 @@ export default function ProfilePage() {
 
         {/* Academic Information */}
         <section className="space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+          <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>
             Password
           </h2>
 
@@ -152,7 +170,16 @@ export default function ProfilePage() {
           <button
             type="button"
             onClick={handleSubmit}
-            className="flex-1 px-6 py-3 rounded-xl bg-[#005daa] text-white font-medium hover:bg-[#004a8a] transition-colors"
+            className="flex-1 px-6 py-3 rounded-xl text-white font-medium transition-colors"
+            style={{
+              backgroundColor: 'var(--color-primary)',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = 'var(--color-primary-dark)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = 'var(--color-primary)';
+            }}
           >
             Save Changes
           </button>
@@ -189,9 +216,9 @@ function FormField({
 }) {
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-700 mb-1">
+      <label className="block text-sm font-medium mb-1" style={{ color: 'var(--color-text)' }}>
         {label}
-        {required && <span className="text-red-500 ml-1">*</span>}
+        {required && <span className="ml-1" style={{ color: 'var(--color-error)' }}>*</span>}
       </label>
       <input
         type={type}
@@ -200,12 +227,18 @@ function FormField({
         onChange={onChange}
         placeholder={placeholder}
         disabled={disabled}
-        className={`w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#005daa] focus:border-transparent transition-colors
-          ${disabled ? "bg-gray-100 cursor-not-allowed text-gray-500" : "bg-white"}
+        className={`w-full px-4 py-2.5 rounded-lg border focus:outline-none focus:ring-2 transition-colors
+          ${disabled ? "cursor-not-allowed opacity-50" : ""}
         `}
+        style={{
+          backgroundColor: disabled ? 'var(--color-bg-muted)' : 'var(--color-bg-muted)',
+          borderColor: 'var(--color-border)',
+          color: disabled ? 'var(--color-text-muted)' : 'var(--color-text)',
+          '--tw-ring-color': 'var(--color-primary)',
+        } as React.CSSProperties}
       />
       {helperText && (
-        <p className="text-xs text-gray-500 mt-1">{helperText}</p>
+        <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>{helperText}</p>
       )}
     </div>
   );

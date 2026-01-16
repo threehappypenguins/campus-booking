@@ -30,7 +30,13 @@ export default function AppShell({ user, children }: AppShellProps) {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Mobile Navigation - Top (Logo Only) */}
-      <nav className="md:hidden bg-[#005daa] border-b border-[#334155] flex items-center justify-center px-6 py-4 shadow-sm">
+      <nav 
+        className="md:hidden border-b flex items-center justify-center px-6 py-4 shadow-sm"
+        style={{
+          backgroundColor: '#004477',
+          borderColor: 'var(--color-border)',
+        }}
+      >
         <Image
           src="/logo.png"
           alt="Spacebook logo"
@@ -41,7 +47,13 @@ export default function AppShell({ user, children }: AppShellProps) {
       </nav>
 
       {/* Desktop Navigation - Top */}
-      <nav className="bg-[#005daa] border-b border-[##334155] hidden md:flex items-center justify-between px-6 py-4 shadow-sm">
+      <nav 
+        className="border-b hidden md:flex items-center justify-between px-6 py-4 shadow-sm"
+        style={{
+          backgroundColor: '#004477',
+          borderColor: 'var(--color-border)',
+        }}
+      >
         {/* Logo */}
         <div className="flex items-center gap-3">
           <Image
@@ -63,12 +75,22 @@ export default function AppShell({ user, children }: AppShellProps) {
                 type="button"
                 key={item.href}
                 onClick={() => !isActive && router.push(item.href)}
-                className={`px-4 py-2 rounded-lg transition-all font-medium
-    ${isActive
-                    ? 'bg-white text-[#005daa] cursor-default'
-                    : 'bg-transparent text-white cursor-pointer hover:bg-[#00a6d6] hover:shadow-md'
+                className="px-4 py-2 rounded-lg transition-all font-medium"
+                style={{
+                  backgroundColor: isActive ? 'var(--color-bg)' : 'transparent',
+                  color: isActive ? 'var(--color-primary-dark)' : '#ffffff',
+                  cursor: isActive ? 'default' : 'pointer',
+                }}
+                onMouseEnter={(e) => {
+                  if (!isActive) {
+                    e.currentTarget.style.backgroundColor = 'var(--color-accent)';
                   }
-  `}
+                }}
+                onMouseLeave={(e) => {
+                  if (!isActive) {
+                    e.currentTarget.style.backgroundColor = 'transparent';
+                  }
+                }}
               >
                 {item.label}
               </button>
@@ -78,14 +100,15 @@ export default function AppShell({ user, children }: AppShellProps) {
 
         {/* User Info & Logout */}
         <div className="flex flex-col items-end gap-0.5">
-          <span className="text-sm text-gray-100">
+          <span className="text-sm" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
             Logged in as: <span className="text-base font-semibold text-white">{user.email}</span>
           </span>
 
           <button
             type="button"
             onClick={handleLogout}
-            className="text-sm text-gray-100 font-medium transition-colors hover:underline mt-1 cursor-pointer"
+            className="text-sm font-medium transition-colors hover:underline mt-1 cursor-pointer"
+            style={{ color: 'rgba(255, 255, 255, 0.9)' }}
           >
             Logout
           </button>
@@ -93,7 +116,10 @@ export default function AppShell({ user, children }: AppShellProps) {
       </nav>
 
       {/* Main Content Area */}
-      <main className="grow pb-20 md:pb-0 bg-color-bg-muted">
+      <main 
+        className="grow pb-20 md:pb-0"
+        style={{ backgroundColor: 'var(--color-bg-muted)' }}
+      >
         {children}
       </main>
 

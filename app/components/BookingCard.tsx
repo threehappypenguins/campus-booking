@@ -60,7 +60,7 @@ const getHeaderStyle = (variant: BookingVariant) => {
         return { label: 'ACTIVE NOW', backgroundColor: 'var(--color-success)' };
     }
     if (variant === 'past') {
-        return { label: 'PAST', backgroundColor: '#6B7280' };
+        return { label: 'PAST', backgroundColor: 'var(--color-text-muted)' };
     }
     return { label: 'UPCOMING', backgroundColor: 'var(--color-primary)' };
 };
@@ -86,7 +86,7 @@ export default function BookingCard({
         <div
             className="rounded-2xl shadow-md overflow-hidden flex-1 min-w-[340px] max-w-full"
             style={{
-                backgroundColor: 'var(--color-bg)',
+                backgroundColor: 'var(--color-surface)',
             }}
         >
             <div

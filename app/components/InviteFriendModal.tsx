@@ -69,7 +69,7 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
         <div
           className="w-full max-w-md p-6 rounded-xl shadow-xl pointer-events-auto"
-          style={{ backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)' }}
+          style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
@@ -106,10 +106,19 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
               placeholder="Friend's email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full p-3 rounded-lg border border-gray-300"
+              className="w-full p-3 rounded-lg border"
+              style={{
+                backgroundColor: 'var(--color-bg-muted)',
+                borderColor: 'var(--color-border)',
+                color: 'var(--color-text)',
+              }}
               disabled={sending}
             />
-            {error && <p className="text-red-500 text-sm mt-1">{error}</p>}
+            {error && (
+              <p className="text-sm mt-1" style={{ color: 'var(--color-error)' }}>
+                {error}
+              </p>
+            )}
           </div>
 
           {/* Action Buttons */}

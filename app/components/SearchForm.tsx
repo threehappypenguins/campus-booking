@@ -186,7 +186,7 @@ export default function SearchForm({
     <div
       className="p-4 rounded-xl shadow-lg"
       style={{
-        backgroundColor: 'var(--color-bg)',
+        backgroundColor: 'var(--color-surface)',
         border: '1px solid var(--color-border)'
       }}
     >
@@ -300,12 +300,11 @@ export default function SearchForm({
                         setRoomType([...roomType, typeOfRooms]);
                       }
                     }}
-                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition ${
-                      isSelected
-                        ? 'bg-blue-600 text-white'
-                        : 'hover:opacity-80'
-                      }`}
-                    style={isSelected ? {} : {
+                    className="px-3 py-1.5 rounded-full text-sm font-semibold transition"
+                    style={isSelected ? {
+                      backgroundColor: 'var(--color-primary)',
+                      color: 'white',
+                    } : {
                       backgroundColor: 'var(--color-bg-muted)',
                       color: 'var(--color-text)',
                       border: '1px solid var(--color-border)'
@@ -325,12 +324,17 @@ export default function SearchForm({
             <button
               type="button"
               onClick={() => setIsPrivate(!isPrivate)}
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ml-2 ${isPrivate ? 'bg-blue-600' : 'bg-gray-300'
-                }`}
+              className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors ml-2"
+              style={{
+                backgroundColor: isPrivate ? 'var(--color-primary)' : '#d1d5db',
+              }}
             >
               <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${isPrivate ? 'translate-x-6' : 'translate-x-1'
-                  }`}
+                className="inline-block h-4 w-4 transform rounded-full transition-transform"
+                style={{
+                  backgroundColor: 'white',
+                  transform: isPrivate ? 'translateX(1.25rem)' : 'translateX(0.25rem)',
+                }}
               />
             </button>
           </div>

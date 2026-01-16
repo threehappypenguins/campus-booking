@@ -127,30 +127,22 @@ export default function BookingsPage() {
         <div className="flex gap-2">
           <button
             onClick={() => setActiveTab('upcoming')}
-            className={`px-4 py-2 rounded-lg font-semibold transition ${
-              activeTab === 'upcoming'
-                ? 'text-white'
-                : 'text-gray-700'
-            }`}
+            className="px-4 py-2 rounded-lg font-semibold transition"
             style={
               activeTab === 'upcoming'
-                ? { backgroundColor: 'var(--color-primary)' }
-                : { color: 'var(--color-text)' }
+                ? { backgroundColor: 'var(--color-primary)', color: 'white' }
+                : { backgroundColor: 'transparent', color: 'var(--color-text)' }
             }
           >
             Upcoming ({upcomingCount})
           </button>
           <button
             onClick={() => setActiveTab('past')}
-            className={`px-4 py-2 rounded-lg font-semibold transition ${
-              activeTab === 'past'
-                ? 'text-white'
-                : 'text-gray-700'
-            }`}
+            className="px-4 py-2 rounded-lg font-semibold transition"
             style={
               activeTab === 'past'
-                ? { backgroundColor: 'var(--color-primary)' }
-                : { color: 'var(--color-text)' }
+                ? { backgroundColor: 'var(--color-primary)', color: 'white' }
+                : { backgroundColor: 'transparent', color: 'var(--color-text)' }
             }
           >
             Past ({pastCount})
@@ -166,11 +158,11 @@ export default function BookingsPage() {
           </div>
         ) : error ? (
           <div
-            className="p-4 rounded-lg mb-4"
+            className="p-4 rounded-lg mb-4 border"
             style={{
-              backgroundColor: '#fee',
-              border: '1px solid #fcc',
-              color: '#c33',
+              backgroundColor: 'rgba(239, 68, 68, 0.1)',
+              borderColor: 'var(--color-error)',
+              color: 'var(--color-error)',
             }}
           >
             {error}

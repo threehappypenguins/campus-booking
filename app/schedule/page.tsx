@@ -405,12 +405,12 @@ function SchedulePageContent() {
               style={{
                 backgroundColor:
                   isClass
-                    ? '#005daa' // NSCC deep blue for classes
+                    ? 'var(--color-primary-dark)' // NSCC deep blue for classes
                     : isBooking
-                    ? '#4da3ff' // Lighter blue for bookings
+                    ? 'var(--color-primary-light)' // Lighter blue for bookings
                     : isUnavailable
-                    ? '#e5e7eb' // Gray for unavailable
-                    : '#ffffff', // White for available
+                    ? 'var(--color-bg-muted)' // Muted background for unavailable
+                    : 'var(--color-surface)', // Surface color for available
                 borderColor: 'var(--color-border)',
                 minWidth: '60px',
                 minHeight: '40px',
@@ -467,7 +467,7 @@ function SchedulePageContent() {
           <h1 className="text-3xl md:text-4xl font-bold mb-2" style={{ color: 'var(--color-primary)' }}>
             Classroom Schedule
           </h1>
-          <p className="text-base text-gray-600" style={{ color: 'var(--color-text-muted)' }}>
+          <p className="text-base" style={{ color: 'var(--color-text-muted)' }}>
             View and book available time slots for classrooms, labs, and project rooms
           </p>
         </div>
@@ -476,7 +476,7 @@ function SchedulePageContent() {
         <div
           className="p-6 rounded-xl shadow-lg mb-8"
           style={{
-            backgroundColor: 'var(--color-bg)',
+            backgroundColor: 'var(--color-surface)',
             border: '1px solid var(--color-border)',
           }}
         >
@@ -611,7 +611,7 @@ function SchedulePageContent() {
           <div
             className="rounded-xl shadow-lg overflow-hidden"
             style={{
-              backgroundColor: 'var(--color-bg)',
+              backgroundColor: 'var(--color-surface)',
               border: '1px solid var(--color-border)',
             }}
           >
@@ -718,7 +718,7 @@ function SchedulePageContent() {
           <div
             className="p-8 rounded-xl text-center"
             style={{
-              backgroundColor: 'var(--color-bg)',
+              backgroundColor: 'var(--color-surface)',
               border: '1px solid var(--color-border)',
             }}
           >
@@ -731,7 +731,7 @@ function SchedulePageContent() {
           <div
             className="p-8 rounded-xl text-center"
             style={{
-              backgroundColor: 'var(--color-bg)',
+              backgroundColor: 'var(--color-surface)',
               border: '1px solid var(--color-border)',
             }}
           >

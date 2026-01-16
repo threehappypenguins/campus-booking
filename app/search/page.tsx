@@ -334,7 +334,7 @@ export default function SearchPage() {
                     <div
                         className="mt-6 p-4 rounded-xl shadow-lg "
                         style={{
-                            backgroundColor: 'var(--color-bg)',
+                            backgroundColor: 'var(--color-surface)',
                             border: '1px solid var(--color-border)'
                         }}
                     >
@@ -446,12 +446,11 @@ export default function SearchPage() {
                                                             setRoomType([...roomType, typeOfRooms]);
                                                         }
                                                     }}
-                                                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition ${
-                                                        isSelected
-                                                            ? 'bg-blue-600 text-white'
-                                                            : 'hover:opacity-80'
-                                                        }`}
-                                                    style={isSelected ? {} : {
+                                                    className="px-3 py-1.5 rounded-full text-sm font-semibold transition"
+                                                    style={isSelected ? {
+                                                        backgroundColor: 'var(--color-primary)',
+                                                        color: 'white',
+                                                    } : {
                                                         backgroundColor: 'var(--color-bg-muted)',
                                                         color: 'var(--color-text)',
                                                         border: '1px solid var(--color-border)'
@@ -472,12 +471,17 @@ export default function SearchPage() {
                                     <button
                                         type="button"
                                         onClick={() => setIsPrivate(!isPrivate)}
-                                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ml-2 ${isPrivate ? 'bg-blue-600' : 'bg-gray-300'
-                                            }`}
+                                        className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors ml-2"
+                                        style={{
+                                            backgroundColor: isPrivate ? 'var(--color-primary)' : '#d1d5db',
+                                        }}
                                     >
                                         <span
-                                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${isPrivate ? 'translate-x-6' : 'translate-x-1'
-                                                }`}
+                                            className="inline-block h-4 w-4 transform rounded-full transition-transform"
+                                            style={{
+                                                backgroundColor: 'white',
+                                                transform: isPrivate ? 'translateX(1.25rem)' : 'translateX(0.25rem)',
+                                            }}
                                         />
                                     </button>
                                 </div>
@@ -489,12 +493,17 @@ export default function SearchPage() {
                                     <button
                                         type="button"
                                         onClick={() => setHasProjector(!hasProjector)}
-                                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ml-2 ${hasProjector ? 'bg-blue-600' : 'bg-gray-300'
-                                            }`}
+                                        className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors ml-2"
+                                        style={{
+                                            backgroundColor: hasProjector ? 'var(--color-primary)' : '#d1d5db',
+                                        }}
                                     >
                                         <span
-                                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${hasProjector ? 'translate-x-6' : 'translate-x-1'
-                                                }`}
+                                            className="inline-block h-4 w-4 transform rounded-full transition-transform"
+                                            style={{
+                                                backgroundColor: 'white',
+                                                transform: hasProjector ? 'translateX(1.25rem)' : 'translateX(0.25rem)',
+                                            }}
                                         />
                                     </button>
                                 </div>
@@ -602,11 +611,11 @@ export default function SearchPage() {
                 <div className="p-4 md:px-8 lg:px-20 xl:px-32">
                     <div className="mx-auto max-w-6xl">
                         <div
-                            className="p-4 rounded-lg mt-4"
+                            className="p-4 rounded-lg mt-4 border"
                             style={{
-                                backgroundColor: '#fee',
-                                border: '1px solid #fcc',
-                                color: '#c33',
+                                backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                                borderColor: 'var(--color-error)',
+                                color: 'var(--color-error)',
                             }}
                         >
                             {error}
@@ -632,7 +641,7 @@ export default function SearchPage() {
                         <div
                             className="text-center py-12 p-6 rounded-xl"
                             style={{
-                                backgroundColor: 'var(--color-bg)',
+                                backgroundColor: 'var(--color-surface)',
                                 border: '1px solid var(--color-border)',
                             }}
                         >
@@ -668,7 +677,7 @@ export default function SearchPage() {
                                                     key={room.id}
                                                     className="p-6 rounded-xl shadow-md"
                                                     style={{
-                                                        backgroundColor: 'var(--color-bg)',
+                                                        backgroundColor: 'var(--color-surface)',
                                                         border: '1px solid var(--color-border)',
                                                     }}
                                                 >
@@ -680,8 +689,12 @@ export default function SearchPage() {
                                                         <span
                                                             className="px-3 py-1 rounded-full text-xs font-semibold"
                                                             style={{
-                                                                backgroundColor: room.is_private ? '#E3F2FD' : '#FFF4E6',
-                                                                color: room.is_private ? '#1976D2' : '#E67E00',
+                                                                backgroundColor: room.is_private 
+                                                                    ? 'rgba(0, 166, 214, 0.1)' 
+                                                                    : 'rgba(230, 161, 0, 0.1)',
+                                                                color: room.is_private 
+                                                                    ? 'var(--color-accent)' 
+                                                                    : 'var(--color-warning)',
                                                             }}
                                                         >
                                                             {room.room_type}
@@ -796,7 +809,7 @@ export default function SearchPage() {
                                                     key={room.id}
                                                     className="p-6 rounded-xl shadow-md"
                                                     style={{
-                                                        backgroundColor: 'var(--color-bg)',
+                                                        backgroundColor: 'var(--color-surface)',
                                                         border: '1px solid var(--color-border)',
                                                     }}
                                                 >
@@ -808,8 +821,12 @@ export default function SearchPage() {
                                                         <span
                                                             className="px-3 py-1 rounded-full text-xs font-semibold"
                                                             style={{
-                                                                backgroundColor: room.is_private ? '#E3F2FD' : '#FFF4E6',
-                                                                color: room.is_private ? '#1976D2' : '#E67E00',
+                                                                backgroundColor: room.is_private 
+                                                                    ? 'rgba(0, 166, 214, 0.1)' 
+                                                                    : 'rgba(230, 161, 0, 0.1)',
+                                                                color: room.is_private 
+                                                                    ? 'var(--color-accent)' 
+                                                                    : 'var(--color-warning)',
                                                             }}
                                                         >
                                                             {room.room_type}
@@ -920,7 +937,7 @@ export default function SearchPage() {
                                                     key={room.id}
                                                     className="p-6 rounded-xl shadow-md"
                                                     style={{
-                                                        backgroundColor: 'var(--color-bg)',
+                                                        backgroundColor: 'var(--color-surface)',
                                                         border: '1px solid var(--color-border)',
                                                     }}
                                                 >
@@ -932,8 +949,12 @@ export default function SearchPage() {
                                                         <span
                                                             className="px-3 py-1 rounded-full text-xs font-semibold"
                                                             style={{
-                                                                backgroundColor: room.is_private ? '#E3F2FD' : '#FFF4E6',
-                                                                color: room.is_private ? '#1976D2' : '#E67E00',
+                                                                backgroundColor: room.is_private 
+                                                                    ? 'rgba(0, 166, 214, 0.1)' 
+                                                                    : 'rgba(230, 161, 0, 0.1)',
+                                                                color: room.is_private 
+                                                                    ? 'var(--color-accent)' 
+                                                                    : 'var(--color-warning)',
                                                             }}
                                                         >
                                                             {room.room_type}

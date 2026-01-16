@@ -95,11 +95,11 @@ export default function LoginPage() {
                         {/* Error message */}
                         {error && (
                             <div
-                                className="p-3 rounded-xl text-sm"
+                                className="p-3 rounded-xl text-sm border"
                                 style={{
-                                    backgroundColor: '#fee',
-                                    color: '#c00',
-                                    border: '1px solid #fcc',
+                                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                                    color: 'var(--color-error)',
+                                    borderColor: 'var(--color-error)',
                                 }}
                             >
                                 {error}
