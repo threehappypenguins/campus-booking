@@ -1,12 +1,11 @@
 -- =============================================
--- SEED USERS AND DUMMY BOOKINGS (FINAL VERSION)
+-- SEED USERS AND DUMMY BOOKINGS (ENHANCED VERSION)
 -- =============================================
 -- 
--- Fixes:
--- - No title field (removed from schema)
--- - Proper workstation_booked handling for entire_room
--- - Idempotent (deletes old bookings first)
--- - Class-safe times (Saturday + evenings)
+-- Enhancements:
+-- - More Saturday (Jan 17) bookings with staggered times
+-- - Project room bookings on Saturday
+-- - Better time distribution throughout the day
 -- =============================================
 
 -- Delete existing bookings for test users (makes script idempotent)
@@ -96,17 +95,93 @@ BEGIN
     RAISE NOTICE 'Found rooms';
     
     -- =============================================
-    -- 4. CREATE BOOKINGS (NO TITLE, CLASS-SAFE)
+    -- 4. CREATE SATURDAY (JAN 17) BOOKINGS - STAGGERED
     -- =============================================
     
-    -- Mike: Saturday 10-12 (D125 classroom - workstation)
+    -- Mike: Saturday 08:00-10:00 (D125 classroom - workstation)
     INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
     VALUES (
         d125_id, mike_id, 'workstation',
+        (saturday_jan_17 + TIME '08:00:00') AT TIME ZONE 'America/Halifax',
         (saturday_jan_17 + TIME '10:00:00') AT TIME ZONE 'America/Halifax',
-        (saturday_jan_17 + TIME '12:00:00') AT TIME ZONE 'America/Halifax',
         'active'
     );
+    
+    -- Marrick: Saturday 09:00-11:00 (D213 lab - workstation)
+    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
+    VALUES (
+        d213_id, marrick_id, 'workstation',
+        (saturday_jan_17 + TIME '09:00:00') AT TIME ZONE 'America/Halifax',
+        (saturday_jan_17 + TIME '11:00:00') AT TIME ZONE 'America/Halifax',
+        'active'
+    );
+    
+    -- Sarah: Saturday 10:30-12:30 (D239 project room - entire_room)
+    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
+    VALUES (
+        d239_id, sarah_id, 'entire_room',
+        (saturday_jan_17 + TIME '10:30:00') AT TIME ZONE 'America/Halifax',
+        (saturday_jan_17 + TIME '12:30:00') AT TIME ZONE 'America/Halifax',
+        'active'
+    );
+    
+    -- Mike: Saturday 11:30-13:30 (D213 lab - workstation)
+    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
+    VALUES (
+        d213_id, mike_id, 'workstation',
+        (saturday_jan_17 + TIME '11:30:00') AT TIME ZONE 'America/Halifax',
+        (saturday_jan_17 + TIME '13:30:00') AT TIME ZONE 'America/Halifax',
+        'active'
+    );
+    
+    -- Marrick: Saturday 13:00-15:00 (D239 project room - entire_room)
+    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
+    VALUES (
+        d239_id, marrick_id, 'entire_room',
+        (saturday_jan_17 + TIME '13:00:00') AT TIME ZONE 'America/Halifax',
+        (saturday_jan_17 + TIME '15:00:00') AT TIME ZONE 'America/Halifax',
+        'active'
+    );
+    
+    -- Sarah: Saturday 14:00-16:00 (D125 classroom - workstation)
+    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
+    VALUES (
+        d125_id, sarah_id, 'workstation',
+        (saturday_jan_17 + TIME '14:00:00') AT TIME ZONE 'America/Halifax',
+        (saturday_jan_17 + TIME '16:00:00') AT TIME ZONE 'America/Halifax',
+        'active'
+    );
+    
+    -- Mike: Saturday 15:30-17:30 (D239 project room - entire_room)
+    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
+    VALUES (
+        d239_id, mike_id, 'entire_room',
+        (saturday_jan_17 + TIME '15:30:00') AT TIME ZONE 'America/Halifax',
+        (saturday_jan_17 + TIME '17:30:00') AT TIME ZONE 'America/Halifax',
+        'active'
+    );
+    
+    -- Marrick: Saturday 16:30-18:00 (D125 classroom - workstation)
+    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
+    VALUES (
+        d125_id, marrick_id, 'workstation',
+        (saturday_jan_17 + TIME '16:30:00') AT TIME ZONE 'America/Halifax',
+        (saturday_jan_17 + TIME '18:00:00') AT TIME ZONE 'America/Halifax',
+        'active'
+    );
+    
+    -- Sarah: Saturday 18:00-20:00 (D213 lab - entire_room)
+    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
+    VALUES (
+        d213_id, sarah_id, 'entire_room',
+        (saturday_jan_17 + TIME '18:00:00') AT TIME ZONE 'America/Halifax',
+        (saturday_jan_17 + TIME '20:00:00') AT TIME ZONE 'America/Halifax',
+        'active'
+    );
+    
+    -- =============================================
+    -- 5. CREATE WEEKDAY BOOKINGS (EVENINGS)
+    -- =============================================
     
     -- Mike: Monday 17-19 (D213 lab - entire_room)
     INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
@@ -114,33 +189,6 @@ BEGIN
         d213_id, mike_id, 'entire_room',
         (monday_jan_19 + TIME '17:00:00') AT TIME ZONE 'America/Halifax',
         (monday_jan_19 + TIME '19:00:00') AT TIME ZONE 'America/Halifax',
-        'active'
-    );
-    
-    -- Mike: Tuesday 18-20 (D125 classroom - workstation)
-    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
-    VALUES (
-        d125_id, mike_id, 'workstation',
-        (tuesday_jan_20 + TIME '18:00:00') AT TIME ZONE 'America/Halifax',
-        (tuesday_jan_20 + TIME '20:00:00') AT TIME ZONE 'America/Halifax',
-        'active'
-    );
-    
-    -- Mike: Wednesday 17:30-19:30 (D239 project room - entire_room)
-    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
-    VALUES (
-        d239_id, mike_id, 'entire_room',
-        (wednesday_jan_21 + TIME '17:30:00') AT TIME ZONE 'America/Halifax',
-        (wednesday_jan_21 + TIME '19:30:00') AT TIME ZONE 'America/Halifax',
-        'active'
-    );
-    
-    -- Sarah: Saturday 13-15 (D213 lab - workstation)
-    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
-    VALUES (
-        d213_id, sarah_id, 'workstation',
-        (saturday_jan_17 + TIME '13:00:00') AT TIME ZONE 'America/Halifax',
-        (saturday_jan_17 + TIME '15:00:00') AT TIME ZONE 'America/Halifax',
         'active'
     );
     
@@ -153,39 +201,30 @@ BEGIN
         'active'
     );
     
+    -- Marrick: Monday 19-21 (D213 lab - workstation)
+    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
+    VALUES (
+        d213_id, marrick_id, 'workstation',
+        (monday_jan_19 + TIME '19:00:00') AT TIME ZONE 'America/Halifax',
+        (monday_jan_19 + TIME '21:00:00') AT TIME ZONE 'America/Halifax',
+        'active'
+    );
+    
+    -- Mike: Tuesday 18-20 (D125 classroom - workstation)
+    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
+    VALUES (
+        d125_id, mike_id, 'workstation',
+        (tuesday_jan_20 + TIME '18:00:00') AT TIME ZONE 'America/Halifax',
+        (tuesday_jan_20 + TIME '20:00:00') AT TIME ZONE 'America/Halifax',
+        'active'
+    );
+    
     -- Sarah: Tuesday 17-19 (D213 lab - workstation)
     INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
     VALUES (
         d213_id, sarah_id, 'workstation',
         (tuesday_jan_20 + TIME '17:00:00') AT TIME ZONE 'America/Halifax',
         (tuesday_jan_20 + TIME '19:00:00') AT TIME ZONE 'America/Halifax',
-        'active'
-    );
-    
-    -- Sarah: Wednesday 19:30-21:30 (D239 project room - entire_room)
-    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
-    VALUES (
-        d239_id, sarah_id, 'entire_room',
-        (wednesday_jan_21 + TIME '19:30:00') AT TIME ZONE 'America/Halifax',
-        (wednesday_jan_21 + TIME '21:30:00') AT TIME ZONE 'America/Halifax',
-        'active'
-    );
-    
-    -- Marrick: Saturday 9-11 (D125 classroom - workstation)
-    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
-    VALUES (
-        d125_id, marrick_id, 'workstation',
-        (saturday_jan_17 + TIME '09:00:00') AT TIME ZONE 'America/Halifax',
-        (saturday_jan_17 + TIME '11:00:00') AT TIME ZONE 'America/Halifax',
-        'active'
-    );
-    
-    -- Marrick: Monday 19-21 (D213 lab - workstation) - Different time than Mike
-    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
-    VALUES (
-        d213_id, marrick_id, 'workstation',
-        (monday_jan_19 + TIME '19:00:00') AT TIME ZONE 'America/Halifax',
-        (monday_jan_19 + TIME '21:00:00') AT TIME ZONE 'America/Halifax',
         'active'
     );
     
@@ -198,7 +237,25 @@ BEGIN
         'active'
     );
     
-    -- Marrick: Wednesday 17-19 (D125 classroom - entire_room) - No conflict with Mike's Wed booking
+    -- Mike: Wednesday 17:30-19:30 (D239 project room - entire_room)
+    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
+    VALUES (
+        d239_id, mike_id, 'entire_room',
+        (wednesday_jan_21 + TIME '17:30:00') AT TIME ZONE 'America/Halifax',
+        (wednesday_jan_21 + TIME '19:30:00') AT TIME ZONE 'America/Halifax',
+        'active'
+    );
+    
+    -- Sarah: Wednesday 19:30-21:30 (D239 project room - entire_room)
+    INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
+    VALUES (
+        d239_id, sarah_id, 'entire_room',
+        (wednesday_jan_21 + TIME '19:30:00') AT TIME ZONE 'America/Halifax',
+        (wednesday_jan_21 + TIME '21:30:00') AT TIME ZONE 'America/Halifax',
+        'active'
+    );
+    
+    -- Marrick: Wednesday 17-19 (D125 classroom - entire_room)
     INSERT INTO bookings (room_id, user_id, booking_type, start_time, end_time, status)
     VALUES (
         d125_id, marrick_id, 'entire_room',
@@ -207,7 +264,7 @@ BEGIN
         'active'
     );
     
-    RAISE NOTICE 'Created 12 bookings';
+    RAISE NOTICE 'Created 18 bookings (9 on Saturday Jan 17, 9 on weekdays)';
     RAISE NOTICE '';
     RAISE NOTICE 'Setup complete!';
     RAISE NOTICE 'Login: mike@nscc.ca';
@@ -219,7 +276,8 @@ END $$;
 SELECT 
     p.full_name,
     r.room_number,
-    TO_CHAR(b.start_time AT TIME ZONE 'America/Halifax', 'Dy HH12:MI AM') || ' - ' ||
+    TO_CHAR(b.start_time AT TIME ZONE 'America/Halifax', 'Dy Mon DD') as date,
+    TO_CHAR(b.start_time AT TIME ZONE 'America/Halifax', 'HH12:MI AM') || ' - ' ||
     TO_CHAR(b.end_time AT TIME ZONE 'America/Halifax', 'HH12:MI AM') as time,
     b.booking_type
 FROM bookings b

@@ -28,7 +28,6 @@ DROP FUNCTION IF EXISTS has_bookings_in_range CASCADE;
 DROP FUNCTION IF EXISTS get_available_workstations CASCADE;
 DROP FUNCTION IF EXISTS validate_booking CASCADE;
 DROP FUNCTION IF EXISTS update_updated_at_column CASCADE;
-DROP FUNCTION IF EXISTS check_morning_blackout CASCADE;
 DROP FUNCTION IF EXISTS check_future_booking CASCADE;
 DROP FUNCTION IF EXISTS handle_new_user CASCADE;
 
@@ -294,26 +293,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- 5.4 Blackout period check (8:00 AM - 8:30 AM)
-CREATE OR REPLACE FUNCTION check_morning_blackout() RETURNS TRIGGER AS $$
-DECLARE
-    local_start TIME;
-    local_end TIME;
-BEGIN
-    -- Convert UTC to Halifax time and extract time of day
-    local_start := (NEW.start_time AT TIME ZONE 'America/Halifax')::TIME;
-    local_end := (NEW.end_time AT TIME ZONE 'America/Halifax')::TIME;
-
-    -- Reject if overlaps with 8:00 AM - 8:30 AM
-    IF (local_start < '08:30:00' AND local_end > '08:00:00') THEN
-        RAISE EXCEPTION 'Bookings are disabled between 8:00 AM and 8:30 AM for student arrival.';
-    END IF;
-
-    RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
--- 5.5 Future booking check (no past bookings)
+-- 5.4 Future booking check (no past bookings)
 CREATE OR REPLACE FUNCTION check_future_booking() RETURNS TRIGGER AS $$
 DECLARE
     now_time TIMESTAMPTZ;
@@ -341,7 +321,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- 5.6 Update updated_at timestamp
+-- 5.5 Update updated_at timestamp
 CREATE OR REPLACE FUNCTION update_updated_at_column() RETURNS TRIGGER AS $$
 BEGIN
     NEW.updated_at = NOW();
@@ -349,7 +329,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- 5.7 Create profile when user signs up
+-- 5.6 Create profile when user signs up
 CREATE OR REPLACE FUNCTION handle_new_user() RETURNS TRIGGER AS $$
 BEGIN
     INSERT INTO public.profiles (id, email, full_name)
@@ -372,25 +352,19 @@ CREATE TRIGGER validate_booking_trigger
     FOR EACH ROW
     EXECUTE FUNCTION validate_booking();
 
--- 6.2 Enforce morning blackout period
-CREATE TRIGGER enforce_morning_blackout
-    BEFORE INSERT OR UPDATE ON bookings
-    FOR EACH ROW
-    EXECUTE FUNCTION check_morning_blackout();
-
--- 6.3 Prevent past bookings
+-- 6.2 Prevent past bookings
 CREATE TRIGGER enforce_future_booking
     BEFORE INSERT ON bookings
     FOR EACH ROW
     EXECUTE FUNCTION check_future_booking();
 
--- 6.4 Update timestamp on booking changes
+-- 6.3 Update timestamp on booking changes
 CREATE TRIGGER update_bookings_updated_at
     BEFORE UPDATE ON bookings
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
--- 6.5 Create profile when user signs up
+-- 6.4 Create profile when user signs up
 CREATE TRIGGER on_auth_user_created
     AFTER INSERT ON auth.users
     FOR EACH ROW
