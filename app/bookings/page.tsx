@@ -132,8 +132,8 @@ export default function BookingsPage() {
     };
     
     let targetDate = currentDate;
-    let startTime: string;
-    let endTime: string;
+    let startTime: string = '';
+    let endTime: string = '';
     
     if (hours) {
       // Building is open today
@@ -263,6 +263,12 @@ export default function BookingsPage() {
           break;
         }
       }
+    }
+    
+    // Ensure we have valid times before navigating
+    if (!startTime || !endTime) {
+      console.error('Could not determine valid booking time');
+      return;
     }
     
     // Navigate to book page with room ID and calculated date/time
