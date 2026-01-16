@@ -3,17 +3,18 @@ import { getAuthenticatedClient } from '@/lib/supabaseServer';
 
 export interface Booking {
   id: string;
-  title: string;
+  title?: string; // Optional - not in database schema
   status: 'active' | 'cancelled' | 'completed';
   start_time: string;
   end_time: string;
   booking_type?: 'workstation' | 'entire_room';
-  workstations_booked?: number | null;
+  workstations_booked?: number | null; // Optional - not in database schema
+  used_seats?: number; // Maximum concurrent bookings during this booking's time period
   room: {
     id: string;
     room_number: string;
     category: string | null;
-    capacity: number | null;
+    workstations: number | null;
     has_projector: boolean;
     is_accessible: boolean;
     wing: {
@@ -22,6 +23,80 @@ export interface Booking {
       floor: number;
     } | null;
   };
+}
+
+// Helper function to calculate maximum concurrent bookings during a time period
+// Optimized: Makes a single query instead of one per 30-minute block
+async function getMaxConcurrentBookings(
+  supabase: any,
+  roomId: string,
+  roomCapacity: number | null,
+  startTime: string,
+  endTime: string,
+  excludeBookingId?: string
+): Promise<number> {
+  const start = new Date(startTime);
+  const end = new Date(endTime);
+  const capacity = roomCapacity || 0;
+  
+  // Single query to get all overlapping bookings for the entire period
+  const { data: overlappingBookings, error } = await supabase
+    .from('bookings')
+    .select('id, booking_type, start_time, end_time')
+    .eq('room_id', roomId)
+    .eq('status', 'active')
+    .lt('start_time', end.toISOString())
+    .gt('end_time', start.toISOString());
+  
+  if (error || !overlappingBookings) {
+    return 0;
+  }
+  
+  // Filter out the current booking if provided
+  const bookings = excludeBookingId
+    ? overlappingBookings.filter(b => b.id !== excludeBookingId)
+    : overlappingBookings;
+  
+  // Check if there's an entire_room booking (room is fully booked)
+  const hasEntireRoom = bookings.some(b => b.booking_type === 'entire_room');
+  
+  if (hasEntireRoom) {
+    return capacity;
+  }
+  
+  // Generate 30-minute blocks and calculate max concurrent in memory
+  const blocks: { start: Date; end: Date }[] = [];
+  let current = new Date(start);
+  
+  while (current < end) {
+    const blockEnd = new Date(current);
+    blockEnd.setMinutes(blockEnd.getMinutes() + 30);
+    const actualBlockEnd = blockEnd > end ? end : blockEnd;
+    
+    blocks.push({
+      start: new Date(current),
+      end: new Date(actualBlockEnd),
+    });
+    
+    current = blockEnd;
+  }
+  
+  // Calculate max concurrent bookings across all blocks
+  let maxConcurrent = 0;
+  
+  for (const block of blocks) {
+    // Count bookings that overlap with this block
+    const overlappingInBlock = bookings.filter(booking => {
+      const bookingStart = new Date(booking.start_time);
+      const bookingEnd = new Date(booking.end_time);
+      return bookingStart < block.end && bookingEnd > block.start;
+    });
+    
+    const workstationCount = overlappingInBlock.filter(b => b.booking_type === 'workstation').length;
+    maxConcurrent = Math.max(maxConcurrent, workstationCount);
+  }
+  
+  return maxConcurrent;
 }
 
 export async function GET(request: NextRequest) {
@@ -91,14 +166,11 @@ export async function GET(request: NextRequest) {
         .lte('start_time', endOfDay);
 
       if (bookingError) {
-        console.error('Booking fetch error:', bookingError);
         return NextResponse.json({
           success: false,
           message: bookingError.message,
         }, { status: 500 });
       }
-
-      console.log(`Fetched ${bookings?.length || 0} bookings for date ${date}, wing ${wing}`);
 
       const normalizedBookings = (bookings || []).map((booking: any) => ({
         id: booking.id,
@@ -115,116 +187,160 @@ export async function GET(request: NextRequest) {
     }
 
     // USER BOOKINGS VIEW: Get bookings for the current user
-    let query = supabase
-      .from('bookings')
-      .select(`
-        id,
-        title,
-        status,
-        booking_type,
-        workstations_booked,
-        start_time,
-        end_time,
-        room:rooms!inner (
+    try {
+      // Query bookings for this user with full room details
+      const { data, error: queryError } = await supabase
+        .from('bookings')
+        .select(`
           id,
-          room_number,
-          category,
-          capacity,
-          has_projector,
-          is_accessible,
-          wing:wings (
+          status,
+          booking_type,
+          start_time,
+          end_time,
+          user_id,
+          room:rooms!inner (
             id,
-            name,
-            floor
+            room_number,
+            category,
+            workstations,
+            has_projector,
+            is_accessible,
+            wing:wings (
+              id,
+              name,
+              floor
+            )
           )
-        )
-      `)
-      .order('start_time', { ascending: true });
+        `)
+        .eq('user_id', user.id)
+        .eq('status', 'active')
+        .order('start_time', { ascending: true });
 
-    query = query.eq('user_id', user.id);
-    query = query.eq('status', 'active');
+      if (queryError) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Failed to fetch bookings',
+            error: queryError.message,
+            code: queryError.code,
+          },
+          { status: 500 }
+        );
+      }
 
-    const { data, error: queryError } = await query;
+      if (!data || data.length === 0) {
+        return NextResponse.json({
+          success: true,
+          data: {
+            upcoming: [],
+            past: [],
+          },
+          counts: {
+            upcoming: 0,
+            past: 0,
+          },
+        });
+      }
 
-    if (queryError) {
-      console.error('Error fetching bookings:', queryError);
+      // Separate upcoming and past bookings
+      const now = new Date();
+      const upcoming: Booking[] = [];
+      const past: Booking[] = [];
+
+      // Process bookings and calculate concurrent usage for each
+      for (const booking of data) {
+        // Skip bookings without room data (shouldn't happen with inner join, but safety check)
+        if (!booking.room) {
+          continue;
+        }
+
+        // Handle wing data - Supabase may return it as an array or object
+        let wingData = null;
+        if (booking.room.wing) {
+          if (Array.isArray(booking.room.wing)) {
+            wingData = booking.room.wing.length > 0 ? booking.room.wing[0] : null;
+          } else {
+            wingData = booking.room.wing;
+          }
+        }
+
+        // Calculate maximum concurrent bookings during this booking's time period
+        // This returns the count of OTHER bookings (excluding this one)
+        const otherBookingsCount = await getMaxConcurrentBookings(
+          supabase,
+          booking.room.id,
+          booking.room.workstations,
+          booking.start_time,
+          booking.end_time,
+          booking.id
+        );
+        
+        // Add 1 to account for the current booking itself
+        // Also handle entire_room bookings - if this booking is entire_room, used = capacity
+        let usedSeats: number;
+        if (booking.booking_type === 'entire_room' && booking.room.workstations) {
+          usedSeats = booking.room.workstations; // Entire room = full capacity
+        } else {
+          usedSeats = otherBookingsCount + 1; // Other bookings + this booking
+        }
+
+        const endTime = new Date(booking.end_time);
+        const bookingData: Booking = {
+          id: booking.id,
+          title: 'Student Booking', // Default title since column doesn't exist in DB
+          status: booking.status,
+          booking_type: booking.booking_type,
+          workstations_booked: booking.booking_type === 'entire_room' ? null : 1, // Default since column doesn't exist
+          used_seats: usedSeats,
+          start_time: booking.start_time,
+          end_time: booking.end_time,
+          room: {
+            id: booking.room.id,
+            room_number: booking.room.room_number,
+            category: booking.room.category,
+            workstations: booking.room.workstations,
+            has_projector: booking.room.has_projector,
+            is_accessible: booking.room.is_accessible,
+            wing: wingData,
+          },
+        };
+
+        if (endTime > now) {
+          upcoming.push(bookingData);
+        } else {
+          past.push(bookingData);
+        }
+      }
+
+      upcoming.sort((a, b) => 
+        new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
+      );
+      past.sort((a, b) => 
+        new Date(b.start_time).getTime() - new Date(a.start_time).getTime()
+      );
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          upcoming,
+          past,
+        },
+        counts: {
+          upcoming: upcoming.length,
+          past: past.length,
+        },
+      });
+    } catch (queryError) {
       return NextResponse.json(
         {
           success: false,
           message: 'Failed to fetch bookings',
-          error: queryError.message,
+          error: queryError instanceof Error ? queryError.message : 'Unknown error',
         },
         { status: 500 }
       );
     }
-
-    if (!data || data.length === 0) {
-      return NextResponse.json({
-        success: true,
-        data: {
-          upcoming: [],
-          past: [],
-        },
-        counts: {
-          upcoming: 0,
-          past: 0,
-        },
-      });
-    }
-
-    // Separate upcoming and past bookings
-    const now = new Date();
-    const upcoming: Booking[] = [];
-    const past: Booking[] = [];
-
-    data.forEach((booking: any) => {
-      const endTime = new Date(booking.end_time);
-      const bookingData: Booking = {
-        id: booking.id,
-        title: booking.title,
-        status: booking.status,
-        booking_type: booking.booking_type,
-        workstations_booked: booking.workstations_booked,
-        start_time: booking.start_time,
-        end_time: booking.end_time,
-        room: {
-          id: booking.room.id,
-          room_number: booking.room.room_number,
-          category: booking.room.category,
-          capacity: booking.room.capacity,
-          has_projector: booking.room.has_projector,
-          is_accessible: booking.room.is_accessible,
-          wing: booking.room.wing,
-        },
-      };
-
-      if (endTime > now) {
-        upcoming.push(bookingData);
-      } else {
-        past.push(bookingData);
-      }
-    });
-
-    upcoming.sort((a, b) => 
-      new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
-    );
-    past.sort((a, b) => 
-      new Date(b.start_time).getTime() - new Date(a.start_time).getTime()
-    );
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        upcoming,
-        past,
-      },
-      counts: {
-        upcoming: upcoming.length,
-        past: past.length,
-      },
-    });
   } catch (error) {
-    console.error('Unexpected error:', error);
     return NextResponse.json(
       {
         success: false,
@@ -306,16 +422,13 @@ export async function POST(request: NextRequest) {
         start_time: startDateTime.toISOString(),
         end_time: endDateTime.toISOString(),
         booking_type: bookingType,
-        title: title || 'Student Booking',
         status: 'active',
-        workstations_booked: bookingType === 'entire_room' ? null : 1,
+        // Note: title and workstations_booked columns don't exist in the database schema
       })
       .select()
       .single();
 
     if (insertError) {
-      console.error('Error creating booking:', insertError);
-      
       if (insertError.message?.includes('foreign key') || insertError.message?.includes('user_id') || insertError.code === '23503') {
         return NextResponse.json(
           {
@@ -374,7 +487,6 @@ export async function POST(request: NextRequest) {
       data,
     });
   } catch (error) {
-    console.error('Unexpected error creating booking:', error);
     return NextResponse.json(
       {
         success: false,

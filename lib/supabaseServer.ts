@@ -17,6 +17,8 @@ export function getAccessToken(request: NextRequest): string | null {
 }
 
 export function createSupabaseServerClient(accessToken: string) {
+  // Create client with access token in headers
+  // This allows RLS policies to use auth.uid() correctly
   return createClient(supabaseUrl, supabaseAnonKey, {
     auth: {
       persistSession: false,
@@ -38,15 +40,17 @@ export async function getAuthenticatedClient(request: NextRequest) {
   }
 
   const supabase = createSupabaseServerClient(accessToken);
-  const { data, error } = await supabase.auth.getUser(accessToken);
+  
+  // Get the user to verify the token and ensure RLS context is set
+  const { data: userData, error: userError } = await supabase.auth.getUser(accessToken);
 
-  if (error || !data.user) {
+  if (userError || !userData.user) {
     return {
       supabase,
       user: null,
-      error: error?.message || 'Unauthorized',
+      error: userError?.message || 'Unauthorized',
     };
   }
 
-  return { supabase, user: data.user, error: null };
+  return { supabase, user: userData.user, error: null };
 }

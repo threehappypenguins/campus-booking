@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
     // Get room capacity and room number
     const { data: room, error: roomError } = await supabase
       .from('rooms')
-      .select('capacity, room_number')
+      .select('workstations, room_number')
       .eq('id', roomId)
       .single();
 
@@ -45,20 +45,10 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const capacity = room.capacity || 0;
+    const capacity = room.workstations || 0;
     const roomNumber = room.room_number;
-    if (capacity === 0) {
-      return NextResponse.json({
-        success: true,
-        data: {
-          canBookSpace: false,
-          canBookPrivate: false,
-          capacity: 0,
-          availableSpaces: 0,
-          hasAnyBookings: false,
-        },
-      });
-    }
+    // Note: For rooms with 0 capacity (project rooms), we still need to check availability
+    // They can be booked as private (entire_room) if there are no bookings or classes
 
     // Convert date and time to full timestamps (ISO format for database)
     const startDateTime = new Date(`${date}T${startTime}:00`);
@@ -70,7 +60,7 @@ export async function GET(request: NextRequest) {
     // We query bookings where: start_time < endDateTime AND end_time > startDateTime
     const { data: allBookings, error: bookingsError } = await supabase
       .from('bookings')
-      .select('booking_type, workstations_booked, start_time, end_time')
+      .select('booking_type, start_time, end_time')
       .eq('room_id', roomId)
       .eq('status', 'active')
       .lt('start_time', endISO)
@@ -114,7 +104,7 @@ export async function GET(request: NextRequest) {
         data: {
           canBookSpace: false,
           canBookPrivate: false,
-          capacity,
+          workstations: capacity,
           availableSpaces: 0,
           hasAnyBookings: false, // Classes are not "bookings" in the database sense
           hasClassConflict: true,
@@ -153,7 +143,7 @@ export async function GET(request: NextRequest) {
         data: {
           canBookSpace: false,
           canBookPrivate: false,
-          capacity,
+          workstations: capacity,
           availableSpaces: 0,
           hasAnyBookings: true,
         },
@@ -162,7 +152,9 @@ export async function GET(request: NextRequest) {
 
     // Check availability for each half-hour block
     let minAvailableSpaces = capacity;
-    let canBookSpace = true;
+    // For rooms with 0 capacity (project rooms), canBookSpace is always false
+    // They can only be booked as private (entire_room)
+    let canBookSpace = capacity > 0;
     let canBookPrivate = true;
 
     // For each half-hour block, calculate concurrent bookings and check for classes
@@ -201,22 +193,33 @@ export async function GET(request: NextRequest) {
       });
 
       if (overlappingBookings.length > 0) {
-        // Calculate booked workstations for this block
-        const bookedWorkstations = overlappingBookings
-          .filter((b) => b.booking_type === 'workstation')
-          .reduce((sum, b) => sum + (b.workstations_booked || 1), 0);
+        // For rooms with capacity > 0, calculate available spaces
+        if (capacity > 0) {
+          // Calculate booked workstations for this block
+          // Each workstation booking counts as 1 workstation
+          const bookedWorkstations = overlappingBookings
+            .filter((b) => b.booking_type === 'workstation')
+            .length;
 
-        const availableSpaces = capacity - bookedWorkstations;
-        minAvailableSpaces = Math.min(minAvailableSpaces, availableSpaces);
+          const availableSpaces = capacity - bookedWorkstations;
+          minAvailableSpaces = Math.min(minAvailableSpaces, availableSpaces);
 
-        // If this block has no available spaces, can't book a space
-        if (availableSpaces === 0) {
+          // If this block has no available spaces, can't book a space
+          if (availableSpaces === 0) {
+            canBookSpace = false;
+          }
+
+          // If there are ANY workstation bookings in this block, can't book as private
+          if (bookedWorkstations > 0) {
+            canBookPrivate = false;
+          }
+        } else {
+          // For rooms with 0 capacity (project rooms), can't book workstations
           canBookSpace = false;
-        }
-
-        // If there are ANY bookings in this block (even one seat), can't book as private
-        if (bookedWorkstations > 0) {
-          canBookPrivate = false;
+          // If there are ANY bookings (entire_room or workstation), can't book as private
+          if (overlappingBookings.length > 0) {
+            canBookPrivate = false;
+          }
         }
       }
     }
@@ -245,13 +248,18 @@ export async function GET(request: NextRequest) {
       return timeOverlaps(startTime, endTime, preClassStart, preClassEnd);
     });
 
+    // For rooms with 0 capacity (project rooms), canBookSpace is always false
+    // They can only be booked as private (entire_room)
+    const finalCanBookSpace = capacity > 0 ? (canBookSpace && minAvailableSpaces > 0) : false;
+    const finalCanBookPrivate = canBookPrivate && !hasAnyBookings && !hasAnyClasses && !hasPreClassPeriod;
+    
     return NextResponse.json({
       success: true,
       data: {
-        canBookSpace: canBookSpace && minAvailableSpaces > 0,
-        canBookPrivate: canBookPrivate && !hasAnyBookings && !hasAnyClasses && !hasPreClassPeriod,
-        capacity,
-        availableSpaces: minAvailableSpaces,
+        canBookSpace: finalCanBookSpace,
+        canBookPrivate: finalCanBookPrivate,
+        workstations: capacity,
+        availableSpaces: capacity > 0 ? minAvailableSpaces : 0,
         hasAnyBookings, // This refers only to database bookings, not classes
         hasClassConflict: hasClassConflictInBlocks,
         classConflictMessage: hasClassConflictInBlocks 
