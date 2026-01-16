@@ -36,8 +36,8 @@
 [data-theme="dark"] {
   --color-bg: #0f172a;
   --color-bg-muted: #1e293b;
-  --color-surface: #1e293b;
-  --color-border: #334155;
+  --color-surface: #334155;
+  --color-border: #475569;
 
   --color-text: #f1f5f9;
   --color-text-muted: #94a3b8;
@@ -89,7 +89,7 @@ html {
 
 body {
   font-family: var(--font-family-base);
-  background: var(--color-bg);
+  background: var(--color-bg-muted);
   color: var(--color-text);
   transition: background-color 0.2s ease, color 0.2s ease;
 }

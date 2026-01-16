@@ -16,10 +16,9 @@ export function useTheme() {
 
   // Initialize theme on mount
   useEffect(() => {
-    // Get theme from localStorage or system preference
+    // Get theme from localStorage, default to light if not set
     const savedTheme = localStorage.getItem(THEME_STORAGE_KEY) as Theme | null;
-    const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const initialTheme = savedTheme || (systemPrefersDark ? 'dark' : 'light');
+    const initialTheme = savedTheme || 'light';
 
     setTheme(initialTheme);
     applyTheme(initialTheme);

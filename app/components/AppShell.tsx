@@ -8,6 +8,7 @@ import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import ChatbotWidget from '@/app/components/ChatbotWidget';
 import RoomMapModal from '@/app/components/RoomMapModal';
+import { useTheme } from '@/app/hooks/useTheme';
 
 interface AppShellProps {
   user: User;
@@ -19,6 +20,7 @@ export default function AppShell({ user, children }: AppShellProps) {
   const router = useRouter();
   const [mapRoomId, setMapRoomId] = useState<string | null>(null);
   const [showMapModal, setShowMapModal] = useState(false);
+  const { isDark } = useTheme();
 
   const navItems = [
     { href: '/dashboard', label: 'Home', icon: House },
@@ -50,7 +52,7 @@ export default function AppShell({ user, children }: AppShellProps) {
       <nav 
         className="md:hidden border-b flex items-center justify-center px-6 py-4 shadow-sm"
         style={{
-          backgroundColor: '#004477',
+          backgroundColor: isDark ? '#004477' : 'var(--color-primary)',
           borderColor: 'var(--color-border)',
         }}
       >
@@ -67,7 +69,7 @@ export default function AppShell({ user, children }: AppShellProps) {
       <nav 
         className="border-b hidden md:flex items-center justify-between px-6 py-4 shadow-sm"
         style={{
-          backgroundColor: '#004477',
+          backgroundColor: isDark ? '#004477' : 'var(--color-primary)',
           borderColor: 'var(--color-border)',
         }}
       >
@@ -94,8 +96,8 @@ export default function AppShell({ user, children }: AppShellProps) {
                 onClick={() => !isActive && router.push(item.href)}
                 className="px-4 py-2 rounded-lg transition-all font-medium"
                 style={{
-                  backgroundColor: isActive ? 'var(--color-bg)' : 'transparent',
-                  color: isActive ? 'var(--color-primary-dark)' : '#ffffff',
+                  backgroundColor: isActive ? '#1e293b  ' : 'transparent',
+                  color: isActive ? '#ffffff' : '#ffffff',
                   cursor: isActive ? 'default' : 'pointer',
                 }}
                 onMouseEnter={(e) => {
@@ -169,7 +171,7 @@ export default function AppShell({ user, children }: AppShellProps) {
       </nav>
 
       {/* Desktop Footer */}
-      <footer className="hidden md:block py-4 text-center text-sm bg-bg border-t border-border-mnav text-(--color-text-muted)">
+      <footer className="hidden md:block py-4 text-center text-sm border-t border-border-mnav text-(--color-text-muted)" style={{ backgroundColor: 'var(--color-bg)' }}>
         © 2026 Spacebook. All rights reserved.
       </footer>
 
