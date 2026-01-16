@@ -295,6 +295,62 @@ export default function DashboardPage(){
         }
     };
 
+    const handleCheckIn = async (booking: Booking) => {
+        const isLeavingEarly = booking.status === 'checked-in';
+        
+        // Confirm before leaving early
+        if (isLeavingEarly) {
+            if (!confirm(`Are you sure you want to leave ${booking.room.room_number} early?`)) {
+                return;
+            }
+        }
+        
+        // Optimistically update the UI immediately
+        const newStatus = booking.status === 'checked-in' ? 'completed' : 'checked-in' as const;
+        
+        if (isLeavingEarly) {
+            // If leaving early, remove from active bookings (will move to past)
+            setActiveBookings((prev) => prev.filter((b) => b.id !== booking.id));
+        } else {
+            // If checking in, just update the status
+            setActiveBookings((prev) => 
+                prev.map((b) => 
+                    b.id === booking.id 
+                        ? { ...b, status: newStatus }
+                        : b
+                )
+            );
+        }
+
+        try {
+            const response = await fetchWithAuth(`/api/bookings/${booking.id}/checkin`, {
+                method: 'PATCH',
+            });
+
+            const data = await response.json();
+
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || 'Failed to check in');
+            }
+
+            // If leaving early, the booking is now in the past, so it's already removed
+            // If checking in, update with server response
+            if (!isLeavingEarly && data.data) {
+                setActiveBookings((prev) => 
+                    prev.map((b) => 
+                        b.id === booking.id 
+                            ? { ...b, status: data.data.status }
+                            : b
+                    )
+                );
+            }
+        } catch (err) {
+            // On error, revert the optimistic update and refetch to restore correct state
+            await fetchBookings();
+            setBookingError(err instanceof Error ? err.message : 'Failed to check in');
+        }
+    };
+
     return (
         <div style={{ backgroundColor: 'var(--color-bg-muted)', margin: -1 }}>
             {/* Header Section */}
@@ -712,6 +768,7 @@ export default function DashboardPage(){
                                             variant="active"
                                             onSeeOnMap={handleSeeOnMapClick}
                                             onInvite={handleInviteClick}
+                                            onCheckIn={handleCheckIn}
                                         />
                                     ))}
 

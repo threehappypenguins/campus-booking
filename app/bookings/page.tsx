@@ -111,6 +111,90 @@ export default function BookingsPage() {
     }
   };
 
+  const handleCheckIn = async (booking: Booking) => {
+    const isLeavingEarly = booking.status === 'checked-in';
+    
+    // Confirm before leaving early
+    if (isLeavingEarly) {
+      if (!confirm(`Are you sure you want to leave ${booking.room.room_number} early?`)) {
+        return;
+      }
+    }
+    
+    // Optimistically update the UI immediately
+    const newStatus = booking.status === 'checked-in' ? 'completed' : 'checked-in' as const;
+    
+    if (isLeavingEarly) {
+      // If leaving early, move booking from upcoming to past
+      setBookings((prev) => {
+        const bookingToMove = prev.upcoming.find((b) => b.id === booking.id);
+        if (bookingToMove) {
+          const updatedBooking = { 
+            ...bookingToMove, 
+            status: 'completed' as const,
+            end_time: new Date().toISOString() // Update end_time to now
+          };
+          return {
+            upcoming: prev.upcoming.filter((b) => b.id !== booking.id),
+            past: [...prev.past, updatedBooking],
+          };
+        }
+        return prev;
+      });
+    } else {
+      // If checking in, just update the status
+      setBookings((prev) => ({
+        upcoming: prev.upcoming.map((b) => 
+          b.id === booking.id 
+            ? { ...b, status: newStatus }
+            : b
+        ),
+        past: prev.past,
+      }));
+    }
+
+    try {
+      const response = await fetchWithAuth(`/api/bookings/${booking.id}/checkin`, {
+        method: 'PATCH',
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || 'Failed to check in');
+      }
+
+      // Update with server response to ensure consistency
+      if (data.data) {
+        if (isLeavingEarly) {
+          // Update the past booking with server data
+          setBookings((prev) => ({
+            upcoming: prev.upcoming,
+            past: prev.past.map((b) => 
+              b.id === booking.id 
+                ? { ...b, status: data.data.status, end_time: data.data.end_time }
+                : b
+            ),
+          }));
+        } else {
+          // Update the upcoming booking with server data
+          setBookings((prev) => ({
+            upcoming: prev.upcoming.map((b) => 
+              b.id === booking.id 
+                ? { ...b, status: data.data.status }
+                : b
+            ),
+            past: prev.past,
+          }));
+        }
+      }
+    } catch (err) {
+      // On error, revert the optimistic update and refetch to restore correct state
+      await fetchBookings();
+      setError(err instanceof Error ? err.message : 'Failed to check in');
+    }
+  };
+
   const handleReBook = (booking: Booking) => {
     const now = new Date();
     const currentDate = now.toISOString().split('T')[0];
@@ -396,6 +480,7 @@ export default function BookingsPage() {
                           variant="active"
                           onSeeOnMap={handleSeeOnMapClick}
                           onInvite={handleInviteClick}
+                          onCheckIn={handleCheckIn}
                         />
                       ))}
                     </div>
