@@ -1,7 +1,7 @@
 'use client';
 
 import { X, Envelope, Link as LinkIcon, Check } from 'phosphor-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createShareLink, BookingDetails } from '@/lib/bookingEmailHelpers';
 import { fetchWithAuth } from '@/lib/api';
 
@@ -18,6 +18,20 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [showViewOnlyWarning, setShowViewOnlyWarning] = useState(false);
+  const [shareToken, setShareToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    setCopied(false);
+    setSuccess(false);
+    setShowViewOnlyWarning(false);
+    setShareToken(null);
+    if (typeof window !== 'undefined') {
+      const storedToken = window.localStorage.getItem(`shareToken:${booking.bookingId}`);
+      if (storedToken) {
+        setShareToken(storedToken);
+      }
+    }
+  }, [booking.bookingId]);
 
   const availabilityParams = useMemo(() => {
     const dateFromIso = (value: string) => {
@@ -46,25 +60,39 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
     return null;
   }, [booking.endDateTime, booking.startDateTime]);
 
+  const ensureShareToken = async (): Promise<string> => {
+    if (shareToken) {
+      return shareToken;
+    }
+
+    const res = await fetchWithAuth('/api/booking-shares', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bookingId: booking.bookingId }),
+    });
+
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(data?.message || 'Failed to create invite link');
+    }
+
+    const data = await res.json();
+    const token = data.token as string;
+    setShareToken(token);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(`shareToken:${booking.bookingId}`, token);
+    }
+    return token;
+  };
+
   if (!isOpen) return null;
 
   const handleCopyLink = async () => {
     setError('');
     setShowViewOnlyWarning(false);
     try {
-      const res = await fetchWithAuth('/api/booking-shares', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bookingId: booking.bookingId }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data?.message || 'Failed to create invite link');
-      }
-
-      const data = await res.json();
-      const link = createShareLink(data.token);
+      const token = await ensureShareToken();
+      const link = createShareLink(token);
       await navigator.clipboard.writeText(link);
       setCopied(true);
 
@@ -75,7 +103,7 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
           startTime: availabilityParams.startTime,
           endTime: availabilityParams.endTime,
         });
-        const availabilityRes = await fetch(`/api/public-availability?${params.toString()}`);
+        const availabilityRes = await fetch(`/api/availability?${params.toString()}`);
         const availabilityData = await availabilityRes.json();
         const availableSpaces = availabilityData?.data?.availableSpaces ?? 0;
         const workstations = availabilityData?.data?.workstations ?? 0;
@@ -97,10 +125,11 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
     setError('');
     setSending(true);
     try {
+      const token = await ensureShareToken();
       const res = await fetchWithAuth('/api/send-email-invite', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, booking }),
+        body: JSON.stringify({ email, booking, shareToken: token }),
       });
 
       if (!res.ok) {

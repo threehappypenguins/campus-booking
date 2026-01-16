@@ -91,7 +91,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { email, booking } = (await req.json()) as { email: string; booking: BookingDetails };
+    const { email, booking, shareToken } = (await req.json()) as {
+      email: string;
+      booking: BookingDetails;
+      shareToken?: string;
+    };
 
     if (!email || !booking) {
       return NextResponse.json({ message: 'Missing email or booking info' }, { status: 400 });
@@ -106,22 +110,41 @@ export async function POST(req: NextRequest) {
     const senderName = profile?.full_name || user.email || 'Campus Booking';
     const fromEmail = process.env.INVITE_FROM_EMAIL || 'w0524142@nscc.ca';
 
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    const { data: shareData, error: shareError } = await supabase
-      .from('booking_shares')
-      .insert({
-        booking_id: booking.bookingId,
-        created_by: user.id,
-        expires_at: expiresAt,
-      })
-      .select('token')
-      .single();
+    let tokenToUse = shareToken || '';
+    if (tokenToUse) {
+      const { data: existingShare } = await supabase
+        .from('booking_shares')
+        .select('token')
+        .eq('token', tokenToUse)
+        .eq('booking_id', booking.bookingId)
+        .eq('created_by', user.id)
+        .maybeSingle();
 
-    if (shareError || !shareData) {
-      return NextResponse.json(
-        { message: shareError?.message || 'Failed to create share link' },
-        { status: 500 }
-      );
+      if (!existingShare) {
+        tokenToUse = '';
+      }
+    }
+
+    if (!tokenToUse) {
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const { data: shareData, error: shareError } = await supabase
+        .from('booking_shares')
+        .insert({
+          booking_id: booking.bookingId,
+          created_by: user.id,
+          expires_at: expiresAt,
+        })
+        .select('token')
+        .single();
+
+      if (shareError || !shareData) {
+        return NextResponse.json(
+          { message: shareError?.message || 'Failed to create share link' },
+          { status: 500 }
+        );
+      }
+
+      tokenToUse = shareData.token;
     }
 
     const bookingWithHost = {
@@ -136,8 +159,8 @@ export async function POST(req: NextRequest) {
       ReplyTo: fromEmail,
       To: email,
       Subject: `Join me in ${booking.roomNumber}!`,
-      TextBody: createEmailBody(bookingWithHost, shareData.token),
-      HtmlBody: createEmailHtmlBody(bookingWithHost, shareData.token),
+      TextBody: createEmailBody(bookingWithHost, tokenToUse),
+      HtmlBody: createEmailHtmlBody(bookingWithHost, tokenToUse),
     });
 
     return NextResponse.json({ message: 'Invite sent successfully' });
