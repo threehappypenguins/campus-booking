@@ -297,6 +297,7 @@ export default function BookingCard({
                 ) : (
                     onCancel && (
                         <button
+                            type="button"
                             onClick={() => onCancel(booking)}
                             className="w-full py-3 rounded-xl font-bold text-white transition"
                             style={{ backgroundColor: 'var(--color-error)' }}

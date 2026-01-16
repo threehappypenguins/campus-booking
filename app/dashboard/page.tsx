@@ -277,7 +277,7 @@ export default function DashboardPage(){
 
         try {
             const response = await fetchWithAuth(`/api/bookings/${booking.id}`, {
-                method: 'DELETE',
+                method: 'PATCH',
             });
 
             const data = await response.json();
