@@ -534,7 +534,7 @@ function InteractiveMapPageContent() {
 
     const applyStylesToClassroom = (id: string, availability: ClassroomAvailability) => {
       const classroom = document.getElementById(id);
-      if (!classroom) return false;
+      if (!classroom || !(classroom instanceof SVGElement)) return false;
 
       const color = getClassroomColor(availability.status);
       
