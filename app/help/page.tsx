@@ -199,7 +199,7 @@ export default function HelpCenterPage() {
             backgroundColor: 'var(--color-surface)',
             borderColor: 'var(--color-border)',
             '--tw-divide-opacity': '1',
-          }}
+          } as React.CSSProperties & Record<string, string>}
         >
           <FAQItem
             question="How do I reset my password?"

@@ -25,6 +25,14 @@ export interface Booking {
   };
 }
 
+// Type for booking data from database query
+type BookingQueryResult = {
+  id: string;
+  booking_type?: string;
+  start_time: string;
+  end_time: string;
+};
+
 // Helper function to calculate maximum concurrent bookings during a time period
 // Optimized: Makes a single query instead of one per 30-minute block
 async function getMaxConcurrentBookings(
@@ -54,11 +62,11 @@ async function getMaxConcurrentBookings(
   
   // Filter out the current booking if provided
   const bookings = excludeBookingId
-    ? overlappingBookings.filter(b => b.id !== excludeBookingId)
+    ? overlappingBookings.filter((b: BookingQueryResult) => b.id !== excludeBookingId)
     : overlappingBookings;
   
   // Check if there's an entire_room booking (room is fully booked)
-  const hasEntireRoom = bookings.some(b => b.booking_type === 'entire_room');
+  const hasEntireRoom = bookings.some((b: BookingQueryResult) => b.booking_type === 'entire_room');
   
   if (hasEntireRoom) {
     return capacity;
@@ -86,13 +94,13 @@ async function getMaxConcurrentBookings(
   
   for (const block of blocks) {
     // Count bookings that overlap with this block
-    const overlappingInBlock = bookings.filter(booking => {
+    const overlappingInBlock = bookings.filter((booking: BookingQueryResult) => {
       const bookingStart = new Date(booking.start_time);
       const bookingEnd = new Date(booking.end_time);
       return bookingStart < block.end && bookingEnd > block.start;
     });
     
-    const workstationCount = overlappingInBlock.filter(b => b.booking_type === 'workstation').length;
+    const workstationCount = overlappingInBlock.filter((b: BookingQueryResult) => b.booking_type === 'workstation').length;
     maxConcurrent = Math.max(maxConcurrent, workstationCount);
   }
   
@@ -255,12 +263,14 @@ export async function GET(request: NextRequest) {
         }
 
         // Handle wing data - Supabase may return it as an array or object
+        // Type assertion to handle Supabase's dynamic return types
+        const roomData = booking.room as any;
         let wingData = null;
-        if (booking.room.wing) {
-          if (Array.isArray(booking.room.wing)) {
-            wingData = booking.room.wing.length > 0 ? booking.room.wing[0] : null;
+        if (roomData.wing) {
+          if (Array.isArray(roomData.wing)) {
+            wingData = roomData.wing.length > 0 ? roomData.wing[0] : null;
           } else {
-            wingData = booking.room.wing;
+            wingData = roomData.wing;
           }
         }
 
@@ -268,8 +278,8 @@ export async function GET(request: NextRequest) {
         // This returns the count of OTHER bookings (excluding this one)
         const otherBookingsCount = await getMaxConcurrentBookings(
           supabase,
-          booking.room.id,
-          booking.room.workstations,
+          roomData.id,
+          roomData.workstations,
           booking.start_time,
           booking.end_time,
           booking.id
@@ -278,8 +288,8 @@ export async function GET(request: NextRequest) {
         // Add 1 to account for the current booking itself
         // Also handle entire_room bookings - if this booking is entire_room, used = capacity
         let usedSeats: number;
-        if (booking.booking_type === 'entire_room' && booking.room.workstations) {
-          usedSeats = booking.room.workstations; // Entire room = full capacity
+        if (booking.booking_type === 'entire_room' && roomData.workstations) {
+          usedSeats = roomData.workstations; // Entire room = full capacity
         } else {
           usedSeats = otherBookingsCount + 1; // Other bookings + this booking
         }
@@ -295,12 +305,12 @@ export async function GET(request: NextRequest) {
           start_time: booking.start_time,
           end_time: booking.end_time,
           room: {
-            id: booking.room.id,
-            room_number: booking.room.room_number,
-            category: booking.room.category,
-            workstations: booking.room.workstations,
-            has_projector: booking.room.has_projector,
-            is_accessible: booking.room.is_accessible,
+            id: roomData.id,
+            room_number: roomData.room_number,
+            category: roomData.category,
+            workstations: roomData.workstations,
+            has_projector: roomData.has_projector,
+            is_accessible: roomData.is_accessible,
             wing: wingData,
           },
         };

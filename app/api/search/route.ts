@@ -432,14 +432,15 @@ function checkRoomAvailabilityForTimeRange(
     }
     
     // OPTIMIZATION: Filter pre-fetched bookings in memory instead of querying
-    const blockStartISOBlock = new Date(`${date}T${block.start}:00`).toISOString();
-    const blockEndISOBlock = new Date(`${date}T${block.end}:00`).toISOString();
+    const blockStartDate = new Date(`${date}T${block.start}:00`);
+    const blockEndDate = new Date(`${date}T${block.end}:00`);
     
     // Find bookings that overlap with this block (in-memory filter)
     const overlappingBookings = allRoomBookings.filter(booking => {
       const bookingStart = new Date(booking.start_time);
       const bookingEnd = new Date(booking.end_time);
-      return bookingStart < blockEndISOBlock && bookingEnd > blockStartISOBlock;
+      // Compare Date objects directly (matching check-availability logic)
+      return bookingStart < blockEndDate && bookingEnd > blockStartDate;
     });
     
     // Check if there's an entire_room booking

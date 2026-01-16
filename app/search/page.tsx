@@ -356,9 +356,7 @@ export default function SearchPage() {
                     <h1 className="text-2xl md:text-3xl font-bold text-white mb-2">
                         Search Available Spaces
                     </h1>
-                    <p className="text-white">
-                        {totalResults > 0 ? `Found ${totalResults} available room${totalResults !== 1 ? 's' : ''}` : 'Modify your search to find rooms'}
-                    </p>
+                    
 
                     {/* Search Card */}
                     <div
