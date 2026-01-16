@@ -17,7 +17,7 @@ interface AvailableRoom {
     wing: string;
     building: string;
     campus: string;
-    capacity: number | null;
+    workstations: number | null;
     seats_available: number | null;
     room_type: string;
     is_private: boolean;
@@ -711,7 +711,7 @@ export default function SearchPage() {
 
                                                     {/* Room Features - Badges */}
                                                     <div className="flex flex-wrap gap-2 mb-4">
-                                                        {room.capacity !== null && (
+                                                        {room.workstations !== null && (
                                                             <div
                                                                 className="flex items-center gap-1 px-3 py-1 rounded-full text-sm"
                                                                 style={{
@@ -720,7 +720,7 @@ export default function SearchPage() {
                                                                 }}
                                                             >
                                                                 <Users size={16} weight="duotone" />
-                                                                <span>{room.capacity} workstations</span>
+                                                                <span>{room.workstations} workstations</span>
                                                             </div>
                                                         )}
                                                         {room.isAccessible && (
@@ -841,7 +841,7 @@ export default function SearchPage() {
                                                     </div>
 
                                                     <div className="flex flex-wrap gap-2 mb-4">
-                                                        {room.capacity !== null && (
+                                                        {room.workstations !== null && (
                                                             <div
                                                                 className="flex items-center gap-1 px-3 py-1 rounded-full text-sm"
                                                                 style={{
@@ -850,7 +850,7 @@ export default function SearchPage() {
                                                                 }}
                                                             >
                                                                 <Users size={16} weight="duotone" />
-                                                                <span>{room.capacity} workstations</span>
+                                                                <span>{room.workstations} workstations</span>
                                                             </div>
                                                         )}
                                                         {room.isAccessible && (
@@ -969,7 +969,7 @@ export default function SearchPage() {
                                                     </div>
 
                                                     <div className="flex flex-wrap gap-2 mb-4">
-                                                        {room.capacity !== null && (
+                                                        {room.workstations !== null && (
                                                             <div
                                                                 className="flex items-center gap-1 px-3 py-1 rounded-full text-sm"
                                                                 style={{
@@ -978,7 +978,7 @@ export default function SearchPage() {
                                                                 }}
                                                             >
                                                                 <Users size={16} weight="duotone" />
-                                                                <span>{room.capacity} workstations</span>
+                                                                <span>{room.workstations} workstations</span>
                                                             </div>
                                                         )}
                                                         {room.isAccessible && (

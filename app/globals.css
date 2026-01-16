@@ -34,9 +34,9 @@
 
 /* Dark mode */
 [data-theme="dark"] {
-  --color-bg: #1e293b;
-  --color-bg-muted: #0f172a;
-  --color-surface: #0f172a;
+  --color-bg: #0f172a;
+  --color-bg-muted: #1e293b;
+  --color-surface: #1e293b;
   --color-border: #334155;
 
   --color-text: #f1f5f9;
@@ -127,6 +127,16 @@ textarea:focus {
 [data-theme="dark"] select:focus,
 [data-theme="dark"] textarea:focus {
   box-shadow: 0 0 0 2px rgba(77, 163, 255, 0.2);
+}
+
+/* Date picker calendar icon - make it visible in dark mode */
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1) brightness(2);
+  cursor: pointer;
+}
+
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 0.8;
 }
 
 

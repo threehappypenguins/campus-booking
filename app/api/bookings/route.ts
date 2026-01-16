@@ -34,7 +34,71 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Build the query
+    const searchParams = request.nextUrl.searchParams;
+    const date = searchParams.get('date'); // For schedule view
+    const wing = searchParams.get('wing'); // For schedule view
+
+    // SCHEDULE VIEW: Get all bookings for a specific date and wing
+    if (date && wing) {
+      // Get wing IDs
+      const { data: wingData } = await supabase
+        .from('wings')
+        .select('id')
+        .eq('name', wing);
+      
+      if (!wingData || wingData.length === 0) {
+        return NextResponse.json({
+          success: true,
+          bookings: [],
+        });
+      }
+
+      const wingIds = wingData.map(w => w.id);
+      
+      // Get rooms in this wing
+      const { data: roomData } = await supabase
+        .from('rooms')
+        .select('id')
+        .in('wing_id', wingIds);
+      
+      const roomIds = roomData?.map(r => r.id) || [];
+
+      if (roomIds.length === 0) {
+        return NextResponse.json({
+          success: true,
+          bookings: [],
+        });
+      }
+
+      // Fetch all active bookings for the given date and rooms
+      const startOfDay = `${date}T00:00:00`;
+      const endOfDay = `${date}T23:59:59`;
+
+      const { data: bookings, error: bookingError } = await supabase
+        .from('bookings')
+        .select('id, room_id, start_time, end_time, booking_type')
+        .eq('status', 'active')
+        .in('room_id', roomIds)
+        .gte('start_time', startOfDay)
+        .lte('start_time', endOfDay);
+
+      if (bookingError) {
+        console.error('Booking fetch error:', bookingError);
+        return NextResponse.json({
+          success: false,
+          message: bookingError.message,
+        }, { status: 500 });
+      }
+
+      console.log(`Fetched ${bookings?.length || 0} bookings for date ${date}, wing ${wing}`);
+
+      return NextResponse.json({
+        success: true,
+        bookings: bookings || [],
+      });
+    }
+
+    // USER BOOKINGS VIEW: Get bookings for the current user
     let query = supabase
       .from('bookings')
       .select(`
@@ -61,10 +125,7 @@ export async function GET(request: NextRequest) {
       `)
       .order('start_time', { ascending: true });
 
-    // Only return bookings for the authenticated user
     query = query.eq('user_id', user.id);
-
-    // Only get active bookings for upcoming/past separation
     query = query.eq('status', 'active');
 
     const { data, error: queryError } = await query;
@@ -128,7 +189,6 @@ export async function GET(request: NextRequest) {
       }
     });
 
-    // Sort upcoming by start_time ascending, past by start_time descending
     upcoming.sort((a, b) => 
       new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
     );
@@ -149,16 +209,14 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Unexpected error:', error);
-    // Return sample data on error so the page still works
-    const sampleData = getSampleBookings();
-    return NextResponse.json({
-      success: true,
-      data: sampleData,
-      counts: {
-        upcoming: sampleData.upcoming.length,
-        past: sampleData.past.length,
+    return NextResponse.json(
+      {
+        success: false,
+        message: 'An unexpected error occurred',
+        error: error instanceof Error ? error.message : 'Unknown error',
       },
-    });
+      { status: 500 }
+    );
   }
 }
 
@@ -175,7 +233,6 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { roomId, startTime, endTime, bookingType, title } = body;
 
-    // Validate required fields
     if (!roomId || !startTime || !endTime || !bookingType) {
       return NextResponse.json(
         {
@@ -186,7 +243,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate booking type
     if (bookingType !== 'workstation' && bookingType !== 'entire_room') {
       return NextResponse.json(
         {
@@ -197,22 +253,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Convert times to ISO format
     const startDateTime = new Date(startTime);
     const endDateTime = new Date(endTime);
 
-    // Validate that booking is not in the past
-    // Allow booking if start time is within the current 30-minute block
     const now = new Date();
-    
-    // Round current time down to the nearest 30-minute block
     const currentMinutes = now.getMinutes();
     const roundedMinutes = Math.floor(currentMinutes / 30) * 30;
     const roundedTime = new Date(now);
     roundedTime.setMinutes(roundedMinutes, 0, 0);
     
-    // Allow booking if start time is at or after the current 30-minute block
-    // This allows booking a block that has already started (e.g., at 11:05, can book 11:00-12:00)
     if (startDateTime < roundedTime) {
       return NextResponse.json(
         {
@@ -223,7 +272,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate time range
     if (endDateTime <= startDateTime) {
       return NextResponse.json(
         {
@@ -234,7 +282,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create the booking
     const { data, error: insertError } = await supabase
       .from('bookings')
       .insert({
@@ -245,16 +292,14 @@ export async function POST(request: NextRequest) {
         booking_type: bookingType,
         title: title || 'Student Booking',
         status: 'active',
-        workstations_booked: bookingType === 'entire_room' ? null : 1, // Will be set by trigger for entire_room
+        workstations_booked: bookingType === 'entire_room' ? null : 1,
       })
       .select()
       .single();
 
     if (insertError) {
       console.error('Error creating booking:', insertError);
-      console.error('Error details:', JSON.stringify(insertError, null, 2));
       
-      // Handle foreign key constraint errors (user_id doesn't exist)
       if (insertError.message?.includes('foreign key') || insertError.message?.includes('user_id') || insertError.code === '23503') {
         return NextResponse.json(
           {
@@ -266,7 +311,6 @@ export async function POST(request: NextRequest) {
         );
       }
       
-      // Handle specific database constraint errors
       if (insertError.message?.includes('Cannot book entire room')) {
         return NextResponse.json(
           {
