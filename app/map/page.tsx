@@ -1065,7 +1065,7 @@ function InteractiveMapPageContent() {
                       justifyContent: 'center'
                     }}
                   />
-                </div>
+                </div>  
               </div>
             )}
 
