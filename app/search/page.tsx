@@ -148,6 +148,7 @@ export default function SearchPage() {
         const endTimeFromUrl = params.get('endTime');
         const durationFromUrl = params.get('duration');
         const wingFromUrl = params.get('wing');
+        const mapRoomIdFromUrl = params.get('mapRoomId');
         
         // Set all state from URL params - set them all at once to avoid race conditions
         if (dateFromUrl) setSearchDate(dateFromUrl);
@@ -175,6 +176,10 @@ export default function SearchPage() {
         if (params.get('building')) setBuilding(params.get('building')!);
         if (wingFromUrl) setWing(wingFromUrl);
         if (params.get('floor')) setFloor(params.get('floor')!);
+        if (mapRoomIdFromUrl) {
+            setMapRoomId(mapRoomIdFromUrl);
+            setShowMapModal(true);
+        }
 
         // Check if we should auto-search (has required params)
         const hasRequiredParams = dateFromUrl && startTimeFromUrl && endTimeFromUrl && wingFromUrl;
@@ -963,6 +968,12 @@ export default function SearchPage() {
                     onClose={() => {
                         setShowMapModal(false);
                         setMapRoomId(null);
+                        const params = getUrlParams();
+                        if (params.has('mapRoomId')) {
+                            params.delete('mapRoomId');
+                            const queryString = params.toString();
+                            router.replace(queryString ? `/search?${queryString}` : '/search');
+                        }
                     }}
                     roomId={mapRoomId}
                 />
