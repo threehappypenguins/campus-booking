@@ -19,6 +19,7 @@
 -- Drop tables
 DROP TABLE IF EXISTS inventory_items CASCADE;
 DROP TABLE IF EXISTS bookings CASCADE;
+DROP TABLE IF EXISTS booking_shares CASCADE;
 DROP TABLE IF EXISTS rooms CASCADE;
 DROP TABLE IF EXISTS profiles CASCADE;
 DROP TABLE IF EXISTS wings CASCADE;
@@ -30,6 +31,7 @@ DROP FUNCTION IF EXISTS validate_booking CASCADE;
 DROP FUNCTION IF EXISTS update_updated_at_column CASCADE;
 DROP FUNCTION IF EXISTS check_future_booking CASCADE;
 DROP FUNCTION IF EXISTS handle_new_user CASCADE;
+DROP FUNCTION IF EXISTS get_shared_booking CASCADE;
 
 -- Drop triggers
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
@@ -138,7 +140,18 @@ CREATE TABLE bookings (
     ) WHERE (booking_type = 'entire_room' AND status = 'active')
 );
 
--- 3.5 INVENTORY ITEMS
+-- 3.5 BOOKING SHARES (Public read-only links)
+CREATE TABLE booking_shares (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    booking_id UUID REFERENCES bookings(id) ON DELETE CASCADE NOT NULL,
+    token UUID UNIQUE NOT NULL DEFAULT uuid_generate_v4(),
+    created_by UUID REFERENCES auth.users(id) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    expires_at TIMESTAMP WITH TIME ZONE,
+    revoked_at TIMESTAMP WITH TIME ZONE
+);
+
+-- 3.6 INVENTORY ITEMS
 CREATE TABLE inventory_items (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     room_id UUID REFERENCES rooms(id) ON DELETE CASCADE,
@@ -159,6 +172,9 @@ CREATE INDEX idx_bookings_active_workstation ON bookings(room_id, booking_type, 
 WHERE status = 'active' AND booking_type = 'workstation';
 
 CREATE INDEX idx_bookings_user_id ON bookings(user_id);
+
+CREATE INDEX idx_booking_shares_token ON booking_shares(token);
+CREATE INDEX idx_booking_shares_booking_id ON booking_shares(booking_id);
 
 -- =============================================
 -- 5. VALIDATION FUNCTIONS
@@ -356,6 +372,47 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+-- 5.7 Public read-only booking lookup by share token
+CREATE OR REPLACE FUNCTION get_shared_booking(
+    p_token UUID
+) RETURNS TABLE (
+    booking_id UUID,
+    status booking_status,
+    booking_type booking_type,
+    start_time TIMESTAMPTZ,
+    end_time TIMESTAMPTZ,
+    room_id UUID,
+    room_number VARCHAR(50),
+    category room_category,
+    workstations INTEGER,
+    has_projector BOOLEAN,
+    is_accessible BOOLEAN,
+    wing_name TEXT,
+    wing_floor INT
+) AS $$
+    SELECT
+        b.id,
+        b.status,
+        b.booking_type,
+        b.start_time,
+        b.end_time,
+        r.id,
+        r.room_number,
+        r.category,
+        r.workstations,
+        r.has_projector,
+        r.is_accessible,
+        w.name,
+        w.floor
+    FROM booking_shares s
+    JOIN bookings b ON b.id = s.booking_id
+    JOIN rooms r ON r.id = b.room_id
+    LEFT JOIN wings w ON w.id = r.wing_id
+    WHERE s.token = p_token
+      AND s.revoked_at IS NULL
+      AND (s.expires_at IS NULL OR s.expires_at > NOW());
+$$ LANGUAGE sql SECURITY DEFINER SET search_path = public;
+
 -- =============================================
 -- 6. TRIGGERS
 -- =============================================
@@ -390,6 +447,7 @@ CREATE TRIGGER on_auth_user_created
 
 -- 7.1 Enable RLS on all tables
 ALTER TABLE bookings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE booking_shares ENABLE ROW LEVEL SECURITY;
 ALTER TABLE rooms ENABLE ROW LEVEL SECURITY;
 ALTER TABLE wings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
@@ -420,6 +478,23 @@ CREATE POLICY "Users can delete their own bookings"
     ON bookings FOR DELETE
     TO authenticated
     USING (auth.uid() = user_id);
+
+-- 7.2.1 BOOKING SHARES POLICIES
+DROP POLICY IF EXISTS "Owners can manage booking shares" ON booking_shares;
+CREATE POLICY "Owners can manage booking shares"
+    ON booking_shares
+    FOR ALL
+    TO authenticated
+    USING (created_by = auth.uid())
+    WITH CHECK (
+        created_by = auth.uid()
+        AND EXISTS (
+            SELECT 1
+            FROM bookings b
+            WHERE b.id = booking_id
+              AND b.user_id = auth.uid()
+        )
+    );
 
 -- 7.3 ROOMS POLICIES
 DROP POLICY IF EXISTS "Authenticated users can view all rooms" ON rooms;
@@ -461,6 +536,9 @@ CREATE POLICY "Allow All Inserts"
     ON inventory_items FOR INSERT
     TO authenticated
     WITH CHECK (true);
+
+-- Allow public execution of share lookup
+GRANT EXECUTE ON FUNCTION get_shared_booking(UUID) TO anon, authenticated;
 
 -- =============================================
 -- 8. HELPER VIEWS

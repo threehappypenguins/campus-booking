@@ -264,6 +264,7 @@ export default function DashboardPage(){
         const formattedDate = bookingDate.toISOString().split('T')[0];
         
         setSelectedBooking({
+            bookingId: booking.id,
             roomId: booking.room.id,
             roomNumber: booking.room.room_number,
             date: formattedDate,
