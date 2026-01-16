@@ -17,7 +17,7 @@ interface BookingsData {
 
 export default function BookingsPage() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'all' | 'upcoming' | 'past'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'upcoming' | 'past' | 'cancelled'>('all');
   const [bookings, setBookings] = useState<BookingsData>({ upcoming: [], past: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -405,9 +405,15 @@ export default function BookingsPage() {
   const upcomingBookings = bookings.upcoming
     .filter((booking) => (booking.status === 'active' ? new Date(booking.start_time) > now : true))
     .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
+  const cancelledBookings = [...bookings.upcoming, ...bookings.past]
+    .filter((booking) => booking.status === 'cancelled')
+    .sort((a, b) => new Date(b.start_time).getTime() - new Date(a.start_time).getTime());
+  const upcomingNonCancelled = upcomingBookings.filter((booking) => booking.status !== 'cancelled');
+  const pastNonCancelled = bookings.past.filter((booking) => booking.status !== 'cancelled');
   const allBookingsCount = bookings.upcoming.length + bookings.past.length;
-  const upcomingCount = upcomingBookings.length; // Only future bookings, not including active
-  const pastCount = bookings.past.length;
+  const upcomingCount = upcomingNonCancelled.length; // Only future bookings, not including active
+  const pastCount = pastNonCancelled.length;
+  const cancelledCount = cancelledBookings.length;
 
   return (
     <div className="flex flex-col" style={{ backgroundColor: 'var(--color-bg-muted)', margin: -1 }}>
@@ -453,6 +459,17 @@ export default function BookingsPage() {
             >
               Past ({pastCount})
             </button>
+            <button
+              onClick={() => setActiveTab('cancelled')}
+              className="px-4 py-2 rounded-lg font-semibold transition"
+              style={
+                activeTab === 'cancelled'
+                  ? { backgroundColor: 'var(--color-primary)', color: 'white' }
+                  : { backgroundColor: 'transparent', color: 'var(--color-text)' }
+              }
+            >
+              Cancelled ({cancelledCount})
+            </button>
           </div>
         </div>
       </div>
@@ -475,25 +492,32 @@ export default function BookingsPage() {
           >
             {error}
           </div>
-        ) : activeTab === 'all' && activeBookings.length === 0 && upcomingBookings.length === 0 && bookings.past.length === 0 ? (
+        ) : activeTab === 'all' && activeBookings.length === 0 && upcomingNonCancelled.length === 0 && cancelledBookings.length === 0 && pastNonCancelled.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
             <Calendar size={48} weight="light" style={{ color: 'var(--color-text-muted)' }} />
             <p className="mt-4 text-center" style={{ color: 'var(--color-text-muted)' }}>
               You don't have any bookings
             </p>
           </div>
-        ) : activeTab === 'upcoming' && upcomingBookings.length === 0 ? (
+        ) : activeTab === 'upcoming' && upcomingNonCancelled.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
             <Calendar size={48} weight="light" style={{ color: 'var(--color-text-muted)' }} />
             <p className="mt-4 text-center" style={{ color: 'var(--color-text-muted)' }}>
               You don't have any upcoming bookings
             </p>
           </div>
-        ) : activeTab === 'past' && bookings.past.length === 0 ? (
+        ) : activeTab === 'past' && pastNonCancelled.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
             <Calendar size={48} weight="light" style={{ color: 'var(--color-text-muted)' }} />
             <p className="mt-4 text-center" style={{ color: 'var(--color-text-muted)' }}>
               You don't have any past bookings
+            </p>
+          </div>
+        ) : activeTab === 'cancelled' && cancelledBookings.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-12">
+            <Calendar size={48} weight="light" style={{ color: 'var(--color-text-muted)' }} />
+            <p className="mt-4 text-center" style={{ color: 'var(--color-text-muted)' }}>
+              You don't have any cancelled bookings
             </p>
           </div>
         ) : (
@@ -526,7 +550,7 @@ export default function BookingsPage() {
                   </div>
                 )}
 
-                {upcomingBookings.length > 0 && (
+                {upcomingNonCancelled.length > 0 && (
                   <div>
                     <h2 className="text-lg font-bold mb-3" style={{ color: 'var(--color-text)' }}>
                       Upcoming
@@ -537,23 +561,21 @@ export default function BookingsPage() {
                         gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
                       }}
                     >
-                      {upcomingBookings.map((booking) => (
+                      {upcomingNonCancelled.map((booking) => (
                         <BookingCard
                           key={booking.id}
                           booking={booking}
-                          variant={booking.status === 'cancelled' ? 'cancelled' : 'upcoming'}
+                          variant="upcoming"
                           onSeeOnMap={handleSeeOnMapClick}
                           onInvite={handleInviteClick}
                           onCancel={handleCancel}
-                          onReBook={booking.status === 'cancelled' && booking.can_rebook ? handleReBookCancelled : undefined}
-                          onDelete={booking.status === 'cancelled' ? handleDeleteCancelled : undefined}
                         />
                       ))}
                     </div>
                   </div>
                 )}
 
-                {bookings.past.length > 0 && (
+                {pastNonCancelled.length > 0 && (
                   <div>
                     <h2 className="text-lg font-bold mb-3" style={{ color: 'var(--color-text)' }}>
                       Past
@@ -564,14 +586,38 @@ export default function BookingsPage() {
                         gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
                       }}
                     >
-                      {bookings.past.map((booking) => (
+                      {pastNonCancelled.map((booking) => (
                         <BookingCard
                           key={booking.id}
                           booking={booking}
-                          variant={booking.status === 'cancelled' ? 'cancelled' : 'past'}
+                          variant="past"
                           onSeeOnMap={handleSeeOnMapClick}
-                          onReBook={booking.status === 'cancelled' ? (booking.can_rebook ? handleReBookCancelled : undefined) : handleReBook}
-                          onDelete={booking.status === 'cancelled' ? handleDeleteCancelled : undefined}
+                          onReBook={handleReBook}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {cancelledBookings.length > 0 && (
+                  <div>
+                    <h2 className="text-lg font-bold mb-3" style={{ color: 'var(--color-text)' }}>
+                      Cancelled
+                    </h2>
+                    <div 
+                      className="grid gap-3"
+                      style={{
+                        gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
+                      }}
+                    >
+                      {cancelledBookings.map((booking) => (
+                        <BookingCard
+                          key={booking.id}
+                          booking={booking}
+                          variant="cancelled"
+                          onSeeOnMap={handleSeeOnMapClick}
+                          onReBook={booking.can_rebook ? handleReBookCancelled : undefined}
+                          onDelete={handleDeleteCancelled}
                         />
                       ))}
                     </div>
@@ -581,7 +627,7 @@ export default function BookingsPage() {
             )}
 
             {/* Upcoming Tab - Only future bookings (no active) */}
-            {activeTab === 'upcoming' && upcomingBookings.length > 0 && (
+            {activeTab === 'upcoming' && upcomingNonCancelled.length > 0 && (
               <div>
                 <h2 className="text-lg font-bold mb-3" style={{ color: 'var(--color-text)' }}>
                   Upcoming
@@ -592,16 +638,14 @@ export default function BookingsPage() {
                     gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
                   }}
                 >
-                  {upcomingBookings.map((booking) => (
+                  {upcomingNonCancelled.map((booking) => (
                     <BookingCard
                       key={booking.id}
                       booking={booking}
-                      variant={booking.status === 'cancelled' ? 'cancelled' : 'upcoming'}
+                      variant="upcoming"
                       onSeeOnMap={handleSeeOnMapClick}
                       onInvite={handleInviteClick}
                       onCancel={handleCancel}
-                      onReBook={booking.status === 'cancelled' && booking.can_rebook ? handleReBookCancelled : undefined}
-                      onDelete={booking.status === 'cancelled' ? handleDeleteCancelled : undefined}
                     />
                   ))}
                 </div>
@@ -620,14 +664,39 @@ export default function BookingsPage() {
                     gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
                   }}
                 >
-                  {bookings.past.map((booking) => (
+                  {pastNonCancelled.map((booking) => (
                     <BookingCard
                       key={booking.id}
                       booking={booking}
-                      variant={booking.status === 'cancelled' ? 'cancelled' : 'past'}
+                      variant="past"
                       onSeeOnMap={handleSeeOnMapClick}
-                      onReBook={booking.status === 'cancelled' ? (booking.can_rebook ? handleReBookCancelled : undefined) : handleReBook}
-                      onDelete={booking.status === 'cancelled' ? handleDeleteCancelled : undefined}
+                      onReBook={handleReBook}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Cancelled Tab */}
+            {activeTab === 'cancelled' && cancelledBookings.length > 0 && (
+              <div>
+                <h2 className="text-lg font-bold mb-3" style={{ color: 'var(--color-text)' }}>
+                  Cancelled
+                </h2>
+                <div 
+                  className="grid gap-3"
+                  style={{
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
+                  }}
+                >
+                  {cancelledBookings.map((booking) => (
+                    <BookingCard
+                      key={booking.id}
+                      booking={booking}
+                      variant="cancelled"
+                      onSeeOnMap={handleSeeOnMapClick}
+                      onReBook={booking.can_rebook ? handleReBookCancelled : undefined}
+                      onDelete={handleDeleteCancelled}
                     />
                   ))}
                 </div>
