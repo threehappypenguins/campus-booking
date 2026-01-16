@@ -166,6 +166,7 @@ export default function DashboardPage(){
 
     const [activeBookings, setActiveBookings] = useState<Booking[]>([]);
     const [upcomingBookings, setUpcomingBookings] = useState<Booking[]>([]);
+    const [totalActiveAndUpcoming, setTotalActiveAndUpcoming] = useState<number>(0);
     const [loading, setLoading] = useState<boolean>(true);
     const [bookingError, setBookingError] = useState<string | null>(null);
 
@@ -188,6 +189,7 @@ export default function DashboardPage(){
             if (!result.data) {
                 setActiveBookings([]);
                 setUpcomingBookings([]);
+                setTotalActiveAndUpcoming(0);
                 return;
             }
 
@@ -197,6 +199,9 @@ export default function DashboardPage(){
 
             // Process upcoming bookings (bookings that haven't ended yet)
             const upcomingBookings = result.data.upcoming || [];
+            
+            // Count total active, checked-in, and upcoming bookings
+            setTotalActiveAndUpcoming(upcomingBookings.length);
 
             upcomingBookings.forEach(booking => {
                 if (booking.status !== 'active') {
@@ -233,6 +238,7 @@ export default function DashboardPage(){
             setBookingError(error instanceof Error ? error.message : 'Failed to fetch bookings');
             setActiveBookings([]);
             setUpcomingBookings([]);
+            setTotalActiveAndUpcoming(0);
         } finally {
             setLoading(false);
         }
@@ -721,7 +727,7 @@ export default function DashboardPage(){
                                 className="hidden md:block text-sm font-semibold hover:underline"
                                 style={{ color: 'var(--color-primary)' }}
                             >
-                                View All Bookings
+                                View All Bookings {totalActiveAndUpcoming > 0 && `(${totalActiveAndUpcoming})`}
                             </button>
                         )}
                     </div>
@@ -798,7 +804,7 @@ export default function DashboardPage(){
                                                 borderColor: 'var(--color-border)',
                                             }}
                                         >
-                                            View All Bookings
+                                            View All Bookings {totalActiveAndUpcoming > 0 && `(${totalActiveAndUpcoming})`}
                                         </button>
                                     )}
                                 </div>
