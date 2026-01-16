@@ -267,7 +267,7 @@ BEGIN
     SELECT EXISTS (
         SELECT 1 FROM bookings
         WHERE user_id = NEW.user_id
-        AND status = 'active'
+        AND status IN ('active', 'checked-in')
         AND tstzrange(start_time, end_time) && tstzrange(NEW.start_time, NEW.end_time)
         AND (NEW.id IS NULL OR id != NEW.id)
     ) INTO v_has_user_overlap;
