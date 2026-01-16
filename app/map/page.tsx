@@ -7,7 +7,8 @@ import { isTimeSlotAvailable, getScheduledClassesForDate, timeOverlaps, getDayOf
 import { BUILDING_HOURS } from '@/lib/types';
 import { fetchWithAuth } from '@/lib/api';
 
-type ClassroomStatus = 'available' | 'in-progress';
+type ClassroomStatus = 'available' | 'class' | 'fully_booked' | 'partially_booked';
+type ClassroomAvailability = { status: ClassroomStatus; availableWorkstations?: number };
 
 const WINGS = ['A-Wing', 'B-Wing', 'C-Wing', 'D-Wing'] as const;
 const AVAILABLE_WINGS = ['D-Wing'] as const;
@@ -121,6 +122,15 @@ interface RoomData {
   name: string;
   category: string;
   floor: number;
+  workstations?: number | null;
+}
+
+interface Booking {
+  id: string;
+  room_id: string;
+  start_time: string;
+  end_time: string;
+  booking_type: 'workstation' | 'entire_room';
 }
 
 function InteractiveMapPageContent() {
@@ -151,8 +161,9 @@ function InteractiveMapPageContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stylesApplied, setStylesApplied] = useState(false);
-  const [classroomStatuses, setClassroomStatuses] = useState<Record<string, ClassroomStatus>>({});
+  const [classroomStatuses, setClassroomStatuses] = useState<Record<string, ClassroomAvailability>>({});
   const [rooms, setRooms] = useState<RoomData[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>([]);
   // On mobile: show menu by default when map isn't displayed, hide when map is displayed
   // If startTime is in URL (e.g., coming back from booking), show map by default on mobile (hide menu)
   const hasStartTimeInUrl = !!searchParams.get('startTime');
@@ -337,6 +348,32 @@ function InteractiveMapPageContent() {
       });
   }, [floor, wing, rooms]);
 
+  // Fetch bookings for selected date and wing
+  useEffect(() => {
+    if (!wing || !date || rooms.length === 0) {
+      setBookings([]);
+      return;
+    }
+
+    const fetchBookings = async () => {
+      try {
+        const response = await fetchWithAuth(`/api/bookings?date=${date}&wing=${wing}`);
+        const data = await response.json();
+        if (data.success) {
+          setBookings(data.bookings || []);
+        } else {
+          console.error('Failed to fetch bookings:', data.message);
+          setBookings([]);
+        }
+      } catch (err) {
+        console.error('Error fetching bookings:', err);
+        setBookings([]);
+      }
+    };
+
+    fetchBookings();
+  }, [wing, date, rooms]);
+
   // Check classroom availability when time is selected
   // Also depends on svgContent to re-run when SVG loads from URL params
   useEffect(() => {
@@ -377,7 +414,7 @@ function InteractiveMapPageContent() {
     const endTime24 = calculateEndTime(startTime, parseFloat(duration));
 
     const checkAvailability = async () => {
-      const statuses: Record<string, ClassroomStatus> = {};
+      const statuses: Record<string, ClassroomAvailability> = {};
       
       for (const room of floorRooms) {
         const roomId = room.id;
@@ -388,13 +425,48 @@ function InteractiveMapPageContent() {
         );
 
         if (hasClassInProgress) {
-          statuses[roomId.toLowerCase()] = 'in-progress';
-        } else {
-          // Check if the time slot is available
-          const isAvailable = await isTimeSlotAvailable(roomId, date, startTime24, endTime24);
-          if (isAvailable) {
-            statuses[roomId.toLowerCase()] = 'available';
+          statuses[roomId.toLowerCase()] = { status: 'class' };
+          continue;
+        }
+
+        const overlappingBookings = bookings.filter(booking => {
+          if (booking.room_id !== roomId) return false;
+          const bookingStart = booking.start_time.split('T')[1].substring(0, 5);
+          const bookingEnd = booking.end_time.split('T')[1].substring(0, 5);
+          return timeOverlaps(startTime24, endTime24, bookingStart, bookingEnd);
+        });
+
+        const hasEntireRoomBooking = overlappingBookings.some(
+          booking => booking.booking_type === 'entire_room'
+        );
+        if (hasEntireRoomBooking) {
+          statuses[roomId.toLowerCase()] = { status: 'fully_booked', availableWorkstations: 0 };
+          continue;
+        }
+
+        const totalWorkstations = room.workstations || 0;
+        if (totalWorkstations > 0) {
+          const bookedCount = overlappingBookings.filter(
+            booking => booking.booking_type === 'workstation'
+          ).length;
+          const availableCount = Math.max(totalWorkstations - bookedCount, 0);
+
+          if (bookedCount > 0 && availableCount === 0) {
+            statuses[roomId.toLowerCase()] = { status: 'fully_booked', availableWorkstations: 0 };
+            continue;
           }
+          if (bookedCount > 0 && availableCount < totalWorkstations) {
+            statuses[roomId.toLowerCase()] = { status: 'partially_booked', availableWorkstations: availableCount };
+            continue;
+          }
+        } else if (overlappingBookings.length > 0) {
+          statuses[roomId.toLowerCase()] = { status: 'fully_booked', availableWorkstations: 0 };
+          continue;
+        }
+
+        const isBaseAvailable = await isTimeSlotAvailable(roomId, date, startTime24, endTime24);
+        if (isBaseAvailable) {
+          statuses[roomId.toLowerCase()] = { status: 'available' };
         }
       }
       
@@ -402,7 +474,7 @@ function InteractiveMapPageContent() {
     };
 
     checkAvailability();
-  }, [floor, date, startTime, duration, svgContent, rooms]);
+  }, [floor, date, startTime, duration, svgContent, rooms, bookings]);
 
   // Add wheel event listener with passive: false to allow preventDefault
   useEffect(() => {
@@ -430,11 +502,23 @@ function InteractiveMapPageContent() {
           stroke: 'rgba(34, 197, 94, 0.8)',
           hover: 'rgba(34, 197, 94, 0.6)'
         };
-      case 'in-progress':
+      case 'class':
         return {
-          fill: 'rgba(239, 68, 68, 0.4)',
-          stroke: 'rgba(239, 68, 68, 0.8)',
-          hover: 'rgba(239, 68, 68, 0.6)'
+          fill: 'rgba(0, 93, 170, 0.4)',
+          stroke: 'rgba(0, 93, 170, 0.8)',
+          hover: 'rgba(0, 93, 170, 0.6)'
+        };
+      case 'partially_booked':
+        return {
+          fill: 'rgba(243, 156, 18, 0.4)',
+          stroke: 'rgba(243, 156, 18, 0.85)',
+          hover: 'rgba(243, 156, 18, 0.6)'
+        };
+      case 'fully_booked':
+        return {
+          fill: 'rgba(231, 76, 60, 0.4)',
+          stroke: 'rgba(231, 76, 60, 0.85)',
+          hover: 'rgba(231, 76, 60, 0.6)'
         };
     }
   };
@@ -448,11 +532,11 @@ function InteractiveMapPageContent() {
   useEffect(() => {
     if (!svgContent) return;
 
-    const applyStylesToClassroom = (id: string, status: ClassroomStatus) => {
+    const applyStylesToClassroom = (id: string, availability: ClassroomAvailability) => {
       const classroom = document.getElementById(id);
       if (!classroom) return false;
 
-      const color = getClassroomColor(status);
+      const color = getClassroomColor(availability.status);
       
       // Apply styles
       classroom.style.fill = color.fill;
@@ -461,10 +545,37 @@ function InteractiveMapPageContent() {
       classroom.style.transition = 'fill 0.2s ease';
       
       // Store status in data attribute for click handler to check
-      classroom.dataset.status = status;
+      classroom.dataset.status = availability.status;
+
+      const svgElement = classroom.ownerSVGElement;
+      const labelId = `availability-${id}`;
+      const existingLabel = svgElement?.querySelector(`#${labelId}`) as SVGTextElement | null;
+
+      if (availability.status === 'partially_booked' && availability.availableWorkstations !== undefined) {
+        if (svgElement && classroom instanceof SVGGraphicsElement) {
+          const bbox = classroom.getBBox();
+          const fontSize = Math.max(6, Math.min(14, Math.min(bbox.width, bbox.height) * 0.35));
+          const label = existingLabel ?? document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          label.setAttribute('id', labelId);
+          label.setAttribute('x', `${bbox.x + bbox.width / 2}`);
+          label.setAttribute('y', `${bbox.y + bbox.height / 2}`);
+          label.setAttribute('text-anchor', 'middle');
+          label.setAttribute('dominant-baseline', 'middle');
+          label.setAttribute('font-size', `${fontSize}`);
+          label.setAttribute('font-weight', '700');
+          label.setAttribute('fill', '#ffffff');
+          label.setAttribute('pointer-events', 'none');
+          label.textContent = String(availability.availableWorkstations);
+          if (!existingLabel) {
+            svgElement.appendChild(label);
+          }
+        }
+      } else if (existingLabel) {
+        existingLabel.remove();
+      }
       
-      // Only make available (green) classrooms clickable
-      if (status === 'available') {
+      // Only make available or partially booked classrooms clickable
+      if (availability.status === 'available' || availability.status === 'partially_booked') {
         classroom.style.cursor = 'pointer';
         classroom.style.pointerEvents = 'auto';
         
@@ -473,8 +584,8 @@ function InteractiveMapPageContent() {
           classroom.dataset.listenersAdded = 'true';
           
           classroom.addEventListener('mouseenter', function() {
-            // Only show hover effect if still available
-            if (this.dataset.status === 'available') {
+            // Only show hover effect if still clickable
+            if (this.dataset.status === 'available' || this.dataset.status === 'partially_booked') {
               this.style.fill = color.hover;
             }
           });
@@ -490,8 +601,8 @@ function InteractiveMapPageContent() {
           classroom.addEventListener('click', (e) => {
             e.stopPropagation();
             
-            // Only allow navigation if classroom is available
-            if (classroom.dataset.status !== 'available') {
+            // Only allow navigation if classroom is available or partially booked
+            if (classroom.dataset.status !== 'available' && classroom.dataset.status !== 'partially_booked') {
               return;
             }
             
@@ -519,7 +630,7 @@ function InteractiveMapPageContent() {
           });
         }
       } else {
-        // For in-progress (red) classrooms, make them non-clickable
+        // For non-clickable statuses, make them non-interactive
         classroom.style.cursor = 'not-allowed';
         classroom.style.pointerEvents = 'none';
       }
@@ -534,8 +645,8 @@ function InteractiveMapPageContent() {
       let allApplied = true;
       let anyApplied = false;
 
-      Object.entries(classroomStatuses).forEach(([id, status]) => {
-        const applied = applyStylesToClassroom(id, status);
+      Object.entries(classroomStatuses).forEach(([id, availability]) => {
+        const applied = applyStylesToClassroom(id, availability);
         if (!applied) {
           allApplied = false;
           console.log(`✗ Could not find element with id: ${id}`);
@@ -979,14 +1090,28 @@ function InteractiveMapPageContent() {
                     backgroundColor: 'rgba(34, 197, 94, 0.4)', 
                     borderColor: 'rgba(34, 197, 94, 0.8)' 
                   }}></div>
-                  <span className="font-medium" style={{ color: 'var(--color-text)' }}>Free</span>
+                  <span className="font-medium" style={{ color: 'var(--color-text)' }}>Available</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <div className="w-4 h-4 sm:w-5 sm:h-5 rounded border-2" style={{ 
-                    backgroundColor: 'rgba(239, 68, 68, 0.4)', 
-                    borderColor: 'rgba(239, 68, 68, 0.8)' 
+                    backgroundColor: 'rgba(0, 93, 170, 0.4)', 
+                    borderColor: 'rgba(0, 93, 170, 0.8)' 
                   }}></div>
-                  <span className="font-medium" style={{ color: 'var(--color-text)' }}>In Progress</span>
+                  <span className="font-medium" style={{ color: 'var(--color-text)' }}>Class in Progress</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="w-4 h-4 sm:w-5 sm:h-5 rounded border-2" style={{ 
+                    backgroundColor: 'rgba(243, 156, 18, 0.4)', 
+                    borderColor: 'rgba(243, 156, 18, 0.85)' 
+                  }}></div>
+                  <span className="font-medium" style={{ color: 'var(--color-text)' }}>Partially Booked</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="w-4 h-4 sm:w-5 sm:h-5 rounded border-2" style={{ 
+                    backgroundColor: 'rgba(231, 76, 60, 0.4)', 
+                    borderColor: 'rgba(231, 76, 60, 0.85)' 
+                  }}></div>
+                  <span className="font-medium" style={{ color: 'var(--color-text)' }}>Fully Booked</span>
                 </div>
               </div>
             )}
