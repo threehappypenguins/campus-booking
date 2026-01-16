@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import {User, Shield, Bell, Moon, Globe, Question, SignOut,} from "phosphor-react";
+import { useTheme } from "@/app/hooks/useTheme";
 
 export default function SettingsPage() {
     const router = useRouter();
@@ -62,7 +63,7 @@ export default function SettingsPage() {
 
                 <div className="bg-bg rounded-xl border border-border divide-y">
                     <ToggleRow icon={Bell} label="Notifications" defaultOn />
-                    <ToggleRow icon={Moon} label="Dark Mode" />
+                    <ThemeToggleRow />
 
                     <SettingsRow
                         icon={Globe}
@@ -91,14 +92,24 @@ export default function SettingsPage() {
 
             {/* SIGN OUT */}
             <section className="pt-4">
-                <button
-                    type="button"
-                    onClick={() => router.push("/")}
-                    className="w-full flex items-center justify-center gap-2 rounded-xl border border-red-500 text-red-600 py-3 font-medium hover:bg-red-50 transition-colors"
-                >
-                    <SignOut size={20} />
-                    Sign Out
-                </button>
+            <button
+                type="button"
+                onClick={() => router.push("/")}
+                className="w-full flex items-center justify-center gap-2 rounded-xl border py-3 font-medium transition-colors"
+                style={{
+                    borderColor: 'var(--color-error)',
+                    color: 'var(--color-error)',
+                }}
+                onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)';
+                }}
+                onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = 'transparent';
+                }}
+            >
+                <SignOut size={20} />
+                Sign Out
+            </button>
             </section>
 
             {/* Footer */}
@@ -176,14 +187,67 @@ function ToggleRow({
             <button
                 type="button"
                 onClick={() => setEnabled(!enabled)}
-                className={`relative h-6 w-11 rounded-full transition-colors
-          ${enabled ? "bg-[#005daa]" : "bg-gray-300"}
-        `}
+                className="relative h-6 w-11 rounded-full transition-colors"
+                style={{
+                    backgroundColor: enabled ? 'var(--color-primary)' : '#d1d5db',
+                }}
                 aria-pressed={enabled}
             >
                 <span
+                    className="absolute top-1 left-1 h-4 w-4 rounded-full transition-transform"
+                    style={{
+                        backgroundColor: 'white',
+                        transform: enabled ? 'translateX(1.25rem)' : 'translateX(0.25rem)',
+                    }}
+                />
+            </button>
+        </div>
+    );
+}
+
+function ThemeToggleRow() {
+    const { theme, toggleTheme, isDark, mounted } = useTheme();
+
+    // Prevent hydration mismatch by not rendering until mounted
+    if (!mounted) {
+        return (
+            <div className="flex items-center justify-between px-4 py-3">
+                <div className="flex items-center gap-3">
+                    <Moon size={20} className="text-(--color-text-muted)" />
+                    <span className="text-sm font-medium text-color-text">
+                        Dark Mode
+                    </span>
+                </div>
+                <div 
+                    className="h-6 w-11 rounded-full"
+                    style={{ backgroundColor: '#d1d5db' }}
+                />
+            </div>
+        );
+    }
+
+    return (
+        <div className="flex items-center justify-between px-4 py-3">
+            <div className="flex items-center gap-3">
+                <Moon size={20} className="text-(--color-text-muted)" />
+                <span className="text-sm font-medium text-color-text">
+                    Dark Mode
+                </span>
+            </div>
+
+            <button
+                type="button"
+                onClick={toggleTheme}
+                style={{
+                  backgroundColor: isDark ? 'var(--color-primary)' : '#d1d5db',
+                }}
+                className="relative h-6 w-11 rounded-full transition-colors"
+                aria-pressed={isDark}
+                aria-label="Toggle dark mode"
+            >
+                <span
                     className={`absolute top-1 left-1 h-4 w-4 rounded-full bg-white transition-transform
-            ${enabled ? "translate-x-5" : "translate-x-0"}
+            ${isDark ? "translate-x-5" : "translate-x-0"}
           `}
                 />
             </button>

@@ -724,8 +724,12 @@ function InteractiveMapPageContent() {
           <div className="md:hidden fixed top-20 left-1/2 transform -translate-x-1/2 z-50">
             <button
               onClick={() => setShowMenu(!shouldShowMenu)}
-              className="bg-white rounded-lg shadow-lg px-4 py-2 border border-slate-200 flex items-center gap-2"
-              style={{ color: 'var(--color-primary)' }}
+              className="rounded-lg shadow-lg px-4 py-2 border flex items-center gap-2"
+              style={{ 
+                backgroundColor: 'var(--color-surface)',
+                borderColor: 'var(--color-border)',
+                color: 'var(--color-primary)' 
+              }}
               aria-label={shouldShowMenu ? 'Show map' : 'Show menu'}
             >
               {shouldShowMenu ? (
@@ -744,13 +748,19 @@ function InteractiveMapPageContent() {
         )}
 
         {/* Selection Controls */}
-        <div className={`
-          bg-white border-b border-slate-200 px-4 sm:px-6 py-4 shadow-sm flex-shrink-0
-          md:relative
-          fixed top-[85px] left-0 right-0 z-40 md:top-0
-          ${shouldShowMenu ? 'block' : 'hidden md:block'}
-          max-h-[calc(100vh-165px)] md:max-h-none overflow-y-auto
-        `}>
+        <div 
+          className={`
+            border-b px-4 sm:px-6 py-4 shadow-sm flex-shrink-0
+            md:relative
+            fixed top-[85px] left-0 right-0 z-40 md:top-0
+            ${shouldShowMenu ? 'block' : 'hidden md:block'}
+            max-h-[calc(100vh-165px)] md:max-h-none overflow-y-auto
+          `}
+          style={{
+            backgroundColor: 'var(--color-surface)',
+            borderColor: 'var(--color-border)',
+          }}
+        >
           <div className="max-w-6xl mx-auto">
             {/* Mobile Title */}
             <div className="md:hidden mb-4">
@@ -829,7 +839,7 @@ function InteractiveMapPageContent() {
                     }}
                     className="w-full px-4 py-2 rounded-lg border transition"
                     style={{
-                      backgroundColor: 'var(--color-bg)',
+                      backgroundColor: 'var(--color-surface)',
                       borderColor: 'var(--color-border)',
                       color: 'var(--color-text)',
                     }}
@@ -875,7 +885,7 @@ function InteractiveMapPageContent() {
                     }}
                     className="w-full px-4 py-2 rounded-lg border transition"
                     style={{
-                      backgroundColor: 'var(--color-bg)',
+                      backgroundColor: 'var(--color-surface)',
                       borderColor: 'var(--color-border)',
                       color: 'var(--color-text)',
                     }}
@@ -900,7 +910,7 @@ function InteractiveMapPageContent() {
                     onChange={(e) => setStartTime(e.target.value)}
                     className="w-full px-4 py-2 rounded-lg border transition"
                     style={{
-                      backgroundColor: 'var(--color-bg)',
+                      backgroundColor: 'var(--color-surface)',
                       borderColor: 'var(--color-border)',
                       color: 'var(--color-text)',
                     }}
@@ -932,7 +942,7 @@ function InteractiveMapPageContent() {
                     onChange={(e) => setDuration(e.target.value)}
                     className="w-full px-4 py-2 rounded-lg border transition"
                     style={{
-                      backgroundColor: 'var(--color-bg)',
+                      backgroundColor: 'var(--color-surface)',
                       borderColor: 'var(--color-border)',
                       color: 'var(--color-text)',
                     }}
@@ -950,11 +960,11 @@ function InteractiveMapPageContent() {
             {/* Error Message */}
             {error && (
               <div
-                className="mt-4 p-3 rounded-lg text-sm"
+                className="mt-4 p-3 rounded-lg text-sm border"
                 style={{
-                  backgroundColor: '#fee',
-                  border: '1px solid #fcc',
-                  color: '#c33',
+                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                  borderColor: 'var(--color-error)',
+                  color: 'var(--color-error)',
                 }}
               >
                 {error}
@@ -1003,10 +1013,16 @@ function InteractiveMapPageContent() {
           </div>
         ) : wing && wing !== 'D-Wing' ? (
           <div className="flex-1 flex items-center justify-center p-4 md:mt-0 mt-0" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
-            <div className="bg-red-50 border-2 border-red-200 rounded-xl p-8 max-w-md">
-              <div className="text-red-600 text-4xl mb-4">⚠️</div>
-              <h2 className="text-red-900 font-bold text-xl mb-2">Wing Not Available</h2>
-              <p className="text-red-800 mb-4">This wing does not exist.</p>
+            <div 
+            className="border-2 rounded-xl p-8 max-w-md"
+            style={{
+              backgroundColor: 'rgba(239, 68, 68, 0.1)',
+              borderColor: 'var(--color-error)',
+            }}
+          >
+              <div className="text-4xl mb-4" style={{ color: 'var(--color-error)' }}>⚠️</div>
+              <h2 className="font-bold text-xl mb-2" style={{ color: 'var(--color-error)' }}>Wing Not Available</h2>
+              <p className="mb-4" style={{ color: 'var(--color-error)' }}>This wing does not exist.</p>
             </div>
           </div>
         ) : loading ? (
@@ -1018,14 +1034,23 @@ function InteractiveMapPageContent() {
           </div>
         ) : error ? (
           <div className="flex-1 flex items-center justify-center p-4 md:mt-0 mt-0" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
-            <div className="bg-red-50 border-2 border-red-200 rounded-xl p-8 max-w-md">
-              <div className="text-red-600 text-4xl mb-4">⚠️</div>
-              <h2 className="text-red-900 font-bold text-xl mb-2">Error Loading Map</h2>
-              <p className="text-red-800 mb-4">{error}</p>
+            <div 
+            className="border-2 rounded-xl p-8 max-w-md"
+            style={{
+              backgroundColor: 'rgba(239, 68, 68, 0.1)',
+              borderColor: 'var(--color-error)',
+            }}
+          >
+              <div className="text-4xl mb-4" style={{ color: 'var(--color-error)' }}>⚠️</div>
+              <h2 className="font-bold text-xl mb-2" style={{ color: 'var(--color-error)' }}>Error Loading Map</h2>
+              <p className="mb-4" style={{ color: 'var(--color-error)' }}>{error}</p>
             </div>
           </div>
         ) : (
-          <div className="flex-1 relative overflow-hidden bg-slate-50 md:mt-0 mt-0">
+          <div 
+            className="flex-1 relative overflow-hidden md:mt-0 mt-0"
+            style={{ backgroundColor: '#ffffff' }}
+          >
             {svgContent && (
               <div
                 ref={containerRef}
@@ -1072,31 +1097,75 @@ function InteractiveMapPageContent() {
             {/* Zoom Controls */}
             {svgContent && (
               <>
-                <div className="absolute bottom-4 sm:bottom-6 right-4 sm:right-6 flex flex-col gap-1 bg-white rounded-lg shadow-lg border border-slate-200 overflow-hidden z-20 pointer-events-auto">
+                <div 
+                  className="absolute bottom-4 sm:bottom-6 right-4 sm:right-6 flex flex-col gap-1 rounded-lg shadow-lg border overflow-hidden z-20 pointer-events-auto"
+                  style={{
+                    backgroundColor: 'var(--color-surface)',
+                    borderColor: 'var(--color-border)',
+                  }}
+                >
                   <button
                     onClick={handleZoomIn}
-                    className="px-3 sm:px-4 py-2 sm:py-3 hover:bg-slate-100 active:bg-slate-200 transition-colors border-b border-slate-200"
+                    className="px-3 sm:px-4 py-2 sm:py-3 transition-colors border-b"
+                    style={{
+                      borderColor: 'var(--color-border)',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = 'var(--color-bg-muted)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = 'transparent';
+                    }}
                     title="Zoom in"
                   >
-                    <svg className="w-4 h-4 sm:w-5 sm:h-5 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg 
+                      className="w-4 h-4 sm:w-5 sm:h-5" 
+                      fill="none" 
+                      viewBox="0 0 24 24" 
+                      stroke="currentColor"
+                      style={{ color: 'var(--color-text)' }}
+                    >
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
                     </svg>
                   </button>
                   
                   <button
                     onClick={handleZoomOut}
-                    className="px-3 sm:px-4 py-2 sm:py-3 hover:bg-slate-100 active:bg-slate-200 transition-colors"
+                    className="px-3 sm:px-4 py-2 sm:py-3 transition-colors"
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = 'var(--color-bg-muted)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = 'transparent';
+                    }}
                     title="Zoom out"
                   >
-                    <svg className="w-4 h-4 sm:w-5 sm:h-5 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg 
+                      className="w-4 h-4 sm:w-5 sm:h-5" 
+                      fill="none" 
+                      viewBox="0 0 24 24" 
+                      stroke="currentColor"
+                      style={{ color: 'var(--color-text)' }}
+                    >
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M20 12H4" />
                     </svg>
                   </button>
                 </div>
 
                 {/* Zoom Level Indicator */}
-                <div className="absolute top-4 right-4 sm:right-6 bg-white px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg shadow-md border border-slate-200 z-20 pointer-events-auto">
-                  <span className="text-xs sm:text-sm font-semibold text-slate-700">{Math.round(scale * 100)}%</span>
+                <div 
+                  className="absolute top-4 right-4 sm:right-6 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg shadow-md border z-20 pointer-events-auto"
+                  style={{
+                    backgroundColor: 'var(--color-surface)',
+                    borderColor: 'var(--color-border)',
+                  }}
+                >
+                  <span 
+                    className="text-xs sm:text-sm font-semibold"
+                    style={{ color: 'var(--color-text)' }}
+                  >
+                    {Math.round(scale * 100)}%
+                  </span>
                 </div>
               </>
             )}
@@ -1110,10 +1179,21 @@ function InteractiveMapPageContent() {
 export default function InteractiveMapPage() {
   return (
     <Suspense fallback={
-      <div className="flex items-center justify-center h-full w-full bg-slate-50 overflow-hidden">
+      <div 
+        className="flex items-center justify-center h-full w-full overflow-hidden"
+        style={{ backgroundColor: 'var(--color-bg-muted)' }}
+      >
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-slate-900 mx-auto mb-4"></div>
-          <p className="text-slate-600 font-medium">Loading map...</p>
+          <div 
+            className="animate-spin rounded-full h-16 w-16 border-b-4 mx-auto mb-4"
+            style={{ borderColor: 'var(--color-primary)', borderTopColor: 'transparent' }}
+          ></div>
+          <p 
+            className="font-medium"
+            style={{ color: 'var(--color-text)' }}
+          >
+            Loading map...
+          </p>
         </div>
       </div>
     }>

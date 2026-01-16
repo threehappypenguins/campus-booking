@@ -401,7 +401,7 @@ function SchedulePageContent() {
           <h1 className="text-3xl md:text-4xl font-bold mb-2" style={{ color: 'var(--color-primary)' }}>
             Classroom Schedule
           </h1>
-          <p className="text-base text-gray-600" style={{ color: 'var(--color-text-muted)' }}>
+          <p className="text-base" style={{ color: 'var(--color-text-muted)' }}>
             View and book available time slots for classrooms, labs, and project rooms
           </p>
         </div>

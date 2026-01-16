@@ -30,7 +30,7 @@ export function ActionTile({
                 disabled:pointer-events-none
             "
             style={{
-                backgroundColor: 'var(--color-bg)',
+                backgroundColor: 'var(--color-surface)',
                 border: '1px solid var(--color-border)',
             }}
         >

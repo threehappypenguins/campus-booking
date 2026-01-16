@@ -397,13 +397,28 @@ function NewBookingPageContent() {
   if (error && !roomDetails) {
     return (
       <div className="flex items-center justify-center min-h-screen p-4" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
-        <div className="bg-red-50 border-2 border-red-200 rounded-xl p-8 max-w-md">
-          <div className="text-red-600 text-4xl mb-4">⚠️</div>
-          <h2 className="text-red-900 font-bold text-xl mb-2">Error</h2>
-          <p className="text-red-800 mb-4">{error}</p>
+        <div 
+          className="border-2 rounded-xl p-8 max-w-md"
+          style={{
+            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+            borderColor: 'var(--color-error)',
+          }}
+        >
+          <div className="text-4xl mb-4" style={{ color: 'var(--color-error)' }}>⚠️</div>
+          <h2 className="font-bold text-xl mb-2" style={{ color: 'var(--color-error)' }}>Error</h2>
+          <p className="mb-4" style={{ color: 'var(--color-error)' }}>{error}</p>
           <button
             onClick={() => router.back()}
-            className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+            className="px-4 py-2 rounded-lg text-white transition-colors"
+            style={{
+              backgroundColor: 'var(--color-error)',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.opacity = '0.9';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.opacity = '1';
+            }}
           >
             Go Back
           </button>
@@ -415,12 +430,26 @@ function NewBookingPageContent() {
   return (
     <div style={{ backgroundColor: 'var(--color-bg-muted)', minHeight: '100vh' }}>
       {/* Header */}
-      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-4 shadow-sm">
+      <div 
+        className="border-b px-4 sm:px-6 py-4 shadow-sm"
+        style={{
+          backgroundColor: 'var(--color-bg)',
+          borderColor: 'var(--color-border)',
+        }}
+      >
         <div className="max-w-4xl mx-auto">
           <button
             onClick={() => router.back()}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 transition-colors mb-4"
-            style={{ color: 'var(--color-primary)' }}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg transition-colors mb-4"
+            style={{ 
+              color: 'var(--color-primary)',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = 'var(--color-bg-muted)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = 'transparent';
+            }}
           >
             <ArrowLeft size={20} weight="bold" />
             <span className="text-sm font-medium">Back</span>
@@ -430,7 +459,7 @@ function NewBookingPageContent() {
             Book {roomDetails?.room_number}
           </h1>
           {roomDetails?.wing && (
-            <p className="text-slate-600">
+            <p style={{ color: 'var(--color-text-muted)' }}>
               {roomDetails.wing.name} • Level {roomDetails.wing.floor}
             </p>
           )}
@@ -442,7 +471,13 @@ function NewBookingPageContent() {
         <div className="max-w-4xl mx-auto">
           {/* Room Details Card */}
           {roomDetails && (
-            <div className="bg-white rounded-xl shadow-md p-6 mb-6 border border-slate-200">
+            <div 
+              className="rounded-xl shadow-md p-6 mb-6 border"
+              style={{
+                backgroundColor: 'var(--color-surface)',
+                borderColor: 'var(--color-border)',
+              }}
+            >
               <h2 className="text-xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>Room Details</h2>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -459,7 +494,7 @@ function NewBookingPageContent() {
                 <div className="flex items-center gap-3">
                   <MapPin size={24} style={{ color: 'var(--color-primary)' }} />
                   <div>
-                    <div className="text-sm text-slate-600">Location</div>
+                    <div className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Location</div>
                     <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
                       {roomDetails.wing?.name} • Level {roomDetails.wing?.floor}
                     </div>
@@ -468,7 +503,7 @@ function NewBookingPageContent() {
 
                 {roomDetails.has_projector && (
                   <div className="flex items-center gap-3">
-                    <div className="text-sm text-slate-600">Features</div>
+                    <div className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Features</div>
                     <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
                       Projector Available
                     </div>
@@ -477,7 +512,7 @@ function NewBookingPageContent() {
 
                 {roomDetails.is_accessible && (
                   <div className="flex items-center gap-3">
-                    <div className="text-sm text-slate-600">Accessibility</div>
+                    <div className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Accessibility</div>
                     <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
                       Wheelchair Accessible
                     </div>
@@ -488,7 +523,13 @@ function NewBookingPageContent() {
           )}
 
           {/* Booking Time Selection */}
-          <div className="bg-white rounded-xl shadow-md p-6 mb-6 border border-slate-200">
+          <div 
+            className="rounded-xl shadow-md p-6 mb-6 border"
+            style={{
+              backgroundColor: 'var(--color-bg)',
+              borderColor: 'var(--color-border)',
+            }}
+          >
             <h2 className="text-xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>Select Time</h2>
             
             <div className="space-y-4">
@@ -503,15 +544,16 @@ function NewBookingPageContent() {
                     value={date}
                     min={new Date().toISOString().split('T')[0]}
                     onChange={(e) => setDate(e.target.value)}
-                    className="flex-1 outline-none text-base py-2 px-3 rounded-lg border border-slate-300"
+                    className="flex-1 outline-none text-base py-2 px-3 rounded-lg border"
                     style={{
                       backgroundColor: 'var(--color-bg-muted)',
                       color: 'var(--color-text)',
+                      borderColor: 'var(--color-border)',
                     }}
                   />
                 </div>
                 {date && (
-                  <p className="text-sm text-slate-600 mt-1 ml-8">{formatDate(date)}</p>
+                  <p className="text-sm mt-1 ml-8" style={{ color: 'var(--color-text-muted)' }}>{formatDate(date)}</p>
                 )}
               </div>
 
@@ -535,10 +577,11 @@ function NewBookingPageContent() {
                           setEndTime(`${String(endHours).padStart(2, '0')}:${String(finalMinutes).padStart(2, '0')}`);
                         }
                       }}
-                      className="flex-1 outline-none text-base py-2 px-3 rounded-lg border border-slate-300"
+                      className="flex-1 outline-none text-base py-2 px-3 rounded-lg border"
                       style={{
                         backgroundColor: 'var(--color-bg-muted)',
                         color: 'var(--color-text)',
+                        borderColor: 'var(--color-border)',
                       }}
                     >
                       <option value="">Select start time</option>
@@ -561,10 +604,11 @@ function NewBookingPageContent() {
                       value={endTime}
                       onChange={(e) => setEndTime(e.target.value)}
                       disabled={!startTime}
-                      className="flex-1 outline-none text-base py-2 px-3 rounded-lg border border-slate-300 disabled:opacity-50"
+                      className="flex-1 outline-none text-base py-2 px-3 rounded-lg border disabled:opacity-50"
                       style={{
                         backgroundColor: 'var(--color-bg-muted)',
                         color: 'var(--color-text)',
+                        borderColor: 'var(--color-border)',
                       }}
                     >
                       <option value="">Select end time</option>
@@ -582,7 +626,13 @@ function NewBookingPageContent() {
 
           {/* Availability Status */}
           {checkingAvailability && (
-            <div className="bg-white rounded-xl shadow-md p-6 mb-6 border border-slate-200">
+            <div 
+              className="rounded-xl shadow-md p-6 mb-6 border"
+              style={{
+                backgroundColor: 'var(--color-surface)',
+                borderColor: 'var(--color-border)',
+              }}
+            >
               <div className="flex items-center gap-3">
                 <div className="animate-spin rounded-full h-5 w-5 border-b-2" style={{ borderColor: 'var(--color-primary)' }}></div>
                 <span style={{ color: 'var(--color-text)' }}>Checking availability...</span>
@@ -591,18 +641,30 @@ function NewBookingPageContent() {
           )}
 
           {availability && !checkingAvailability && (
-            <div className="bg-white rounded-xl shadow-md p-6 mb-6 border border-slate-200">
+            <div 
+              className="rounded-xl shadow-md p-6 mb-6 border"
+              style={{
+                backgroundColor: 'var(--color-surface)',
+                borderColor: 'var(--color-border)',
+              }}
+            >
               <h2 className="text-xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>Availability</h2>
               
               <div className="space-y-3">
                 {availability.hasClassConflict ? (
-                  <div className="flex items-center gap-3 p-4 rounded-lg" style={{ backgroundColor: '#FEF3C7', border: '1px solid #FCD34D' }}>
-                    <XCircle size={24} className="text-amber-600" weight="fill" />
+                  <div 
+                    className="flex items-center gap-3 p-4 rounded-lg border"
+                    style={{ 
+                      backgroundColor: 'rgba(245, 158, 11, 0.1)', 
+                      borderColor: 'var(--color-warning)' 
+                    }}
+                  >
+                    <XCircle size={24} weight="fill" style={{ color: 'var(--color-warning)' }} />
                     <div>
-                      <div className="font-semibold" style={{ color: '#92400E' }}>
+                      <div className="font-semibold" style={{ color: 'var(--color-warning)' }}>
                         {availability.classConflictMessage || 'Class in session during this time'}
                       </div>
-                      <div className="text-sm" style={{ color: '#B45309' }}>
+                      <div className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
                         Room is unavailable due to scheduled class
                       </div>
                     </div>
@@ -610,9 +672,9 @@ function NewBookingPageContent() {
                 ) : (
                   <div className="flex items-center gap-3">
                     {availability.canBookSpace ? (
-                      <CheckCircle size={24} className="text-green-600" weight="fill" />
+                      <CheckCircle size={24} weight="fill" style={{ color: 'var(--color-success)' }} />
                     ) : (
-                      <XCircle size={24} className="text-red-600" weight="fill" />
+                      <XCircle size={24} weight="fill" style={{ color: 'var(--color-error)' }} />
                     )}
                     <div>
                       <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
@@ -627,12 +689,12 @@ function NewBookingPageContent() {
 
                 {availability.canBookPrivate && !availability.hasClassConflict && (
                   <div className="flex items-center gap-3">
-                    <CheckCircle size={24} className="text-green-600" weight="fill" />
+                    <CheckCircle size={24} weight="fill" style={{ color: 'var(--color-success)' }} />
                     <div>
                       <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
                         Room Available for Private Booking
                       </div>
-                      <div className="text-sm text-slate-600">
+                      <div className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
                         No bookings during this time
                       </div>
                     </div>
@@ -644,20 +706,26 @@ function NewBookingPageContent() {
 
           {/* Booking Summary */}
           {date && startTime && endTime && (
-            <div className="bg-white rounded-xl shadow-md p-6 mb-6 border border-slate-200">
+            <div 
+              className="rounded-xl shadow-md p-6 mb-6 border"
+              style={{
+                backgroundColor: 'var(--color-surface)',
+                borderColor: 'var(--color-border)',
+              }}
+            >
               <h2 className="text-xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>Booking Summary</h2>
               
               <div className="space-y-2">
                 <div className="flex justify-between">
-                  <span className="text-slate-600">Room:</span>
+                  <span style={{ color: 'var(--color-text-muted)' }}>Room:</span>
                   <span className="font-semibold" style={{ color: 'var(--color-text)' }}>{roomDetails?.room_number}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-600">Date:</span>
+                  <span style={{ color: 'var(--color-text-muted)' }}>Date:</span>
                   <span className="font-semibold" style={{ color: 'var(--color-text)' }}>{formatDate(date)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-600">Time:</span>
+                  <span style={{ color: 'var(--color-text-muted)' }}>Time:</span>
                   <span className="font-semibold" style={{ color: 'var(--color-text)' }}>
                     {formatTime(startTime)} - {formatTime(endTime)}
                   </span>

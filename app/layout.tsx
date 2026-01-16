@@ -4,6 +4,7 @@ import { Nunito } from "next/font/google";
 
 import "./globals.css";
 import AuthLayout from "@/app/components/AuthLayout";
+import ThemeProvider from "@/app/components/ThemeProvider";
 
 
 const nunito = Nunito({
@@ -59,9 +60,27 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                const theme = localStorage.getItem('theme-preference');
+                const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                const isDark = theme === 'dark' || (!theme && systemPrefersDark);
+                if (isDark) {
+                  document.documentElement.setAttribute('data-theme', 'dark');
+                }
+              })();
+            `,
+          }}
+        />
+      </head>
       <body className={`${nunito.variable} antialiased`}>
-        <AuthLayout>{children}</AuthLayout>
+        <ThemeProvider>
+          <AuthLayout>{children}</AuthLayout>
+        </ThemeProvider>
       </body>
 
     </html>
