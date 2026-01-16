@@ -48,9 +48,12 @@ const isPastTime = (dateStr: string, timeStr: string): boolean => {
   const [hour, minute] = timeStr.split(':').map(Number);
   const currentHour = now.getHours();
   const currentMinute = now.getMinutes();
+  // Round down to current 30-minute block (e.g., 4:07 -> 4:00, 4:37 -> 4:30)
+  const currentBlockMinute = Math.floor(currentMinute / 30) * 30;
   
   if (hour < currentHour) return true;
-  if (hour === currentHour && minute <= currentMinute) return true;
+  // Allow current 30-minute block, only block times before current block are past
+  if (hour === currentHour && minute < currentBlockMinute) return true;
   
   return false;
 };
@@ -66,6 +69,8 @@ const generateTimeOptions = (date?: string): string[] => {
   const now = new Date();
   const currentHour = now.getHours();
   const currentMinute = now.getMinutes();
+  // Round down to current 30-minute block (e.g., 4:07 -> 4:00, 4:37 -> 4:30)
+  const currentBlockMinute = Math.floor(currentMinute / 30) * 30;
   
   // Get building hours for this day
   const dayOfWeek = getDayOfWeek(date);
@@ -84,9 +89,9 @@ const generateTimeOptions = (date?: string): string[] => {
     for (let minute = (hour === startHour ? startMinute : 0); minute < maxMinute; minute += 30) {
       if (hour === endHour && minute >= endMinute) break;
       
-      // Skip past times if today
+      // Skip past times if today (allow current 30-minute block)
       if (isToday) {
-        if (hour < currentHour || (hour === currentHour && minute <= currentMinute)) {
+        if (hour < currentHour || (hour === currentHour && minute < currentBlockMinute)) {
           continue;
         }
       }

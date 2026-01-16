@@ -86,15 +86,17 @@ export default function DashboardPage(){
         const today = new Date().toISOString().split('T')[0];
         
         if (searchDate === today) {
-            // Only show times from current time onwards
+            // Only show times from current 30-minute block onwards
             const now = new Date();
             const currentHour = now.getHours();
             const currentMinute = now.getMinutes();
+            // Round down to current 30-minute block (e.g., 4:07 -> 4:00, 4:37 -> 4:30)
+            const currentBlockMinute = Math.floor(currentMinute / 30) * 30;
             
             const filteredTimes = allTimes.filter(time => {
                 const [hour, minute] = time.split(':').map(Number);
                 if (hour > currentHour) return true;
-                if (hour === currentHour && minute > currentMinute) return true;
+                if (hour === currentHour && minute >= currentBlockMinute) return true;
                 return false;
             });
             

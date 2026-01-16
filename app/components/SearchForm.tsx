@@ -27,20 +27,16 @@ export interface SearchParams {
   isPrivate: boolean;
 }
 
-// Helper function to get next available 30-minute time slot
+// Helper function to get current 30-minute time slot
 const getNextTimeSlot = (): string => {
   const now = new Date();
   const minutes = now.getMinutes();
   const hours = now.getHours();
   
-  // Round up to next 30-minute mark
-  let nextMinutes = minutes <= 30 ? 30 : 60;
+  // Round down to current 30-minute block (e.g., 4:07 -> 4:00, 4:37 -> 4:30)
+  const currentBlockMinutes = Math.floor(minutes / 30) * 30;
+  let nextMinutes = currentBlockMinutes;
   let nextHours = hours;
-  
-  if (nextMinutes === 60) {
-    nextMinutes = 0;
-    nextHours = hours + 1;
-  }
   
   // If it's past 4:00 PM or would go past 4:00 PM, default to 9:00 AM tomorrow
   if (nextHours >= 16) {
@@ -129,11 +125,13 @@ export default function SearchForm({
       const now = new Date();
       const currentHour = now.getHours();
       const currentMinute = now.getMinutes();
+      // Round down to current 30-minute block (e.g., 4:07 -> 4:00, 4:37 -> 4:30)
+      const currentBlockMinute = Math.floor(currentMinute / 30) * 30;
       
       const filteredTimes = allTimes.filter(time => {
         const [hour, minute] = time.split(':').map(Number);
         if (hour > currentHour) return true;
-        if (hour === currentHour && minute > currentMinute) return true;
+        if (hour === currentHour && minute >= currentBlockMinute) return true;
         return false;
       });
       

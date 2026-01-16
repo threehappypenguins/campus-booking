@@ -226,23 +226,15 @@ export default function BookingsPage() {
       const currentMinute = now.getMinutes();
       const currentTimeStr = formatTime(currentHour, currentMinute);
       
-      // Round up to next 30-minute slot
-      let nextHour = currentHour;
-      let nextMinute = currentMinute;
-      if (currentMinute > 30) {
-        nextHour = (currentHour + 1) % 24;
-        nextMinute = 0;
-      } else if (currentMinute > 0) {
-        nextMinute = 30;
-      }
-      
-      const nextTimeStr = formatTime(nextHour, nextMinute);
+      // Round down to current 30-minute block (e.g., 4:07 -> 4:00, 4:37 -> 4:30)
+      const currentBlockMinute = Math.floor(currentMinute / 30) * 30;
+      const currentBlockTimeStr = formatTime(currentHour, currentBlockMinute);
       
       // Check if current time is within building hours
       if (currentTimeStr >= hours.start && currentTimeStr < hours.end) {
-        // Within hours - use next 30-minute slot
-        if (nextTimeStr < hours.end) {
-          startTime = nextTimeStr;
+        // Within hours - use current 30-minute block
+        if (currentBlockTimeStr < hours.end) {
+          startTime = currentBlockTimeStr;
           endTime = addMinutes(startTime, 60);
           
           // Ensure end time doesn't exceed building hours
