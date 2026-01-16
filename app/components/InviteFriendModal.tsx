@@ -21,6 +21,16 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
   const [shareToken, setShareToken] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isOpen) {
+      setCopied(false);
+      setSuccess(false);
+      setShowViewOnlyWarning(false);
+      setError('');
+      setSending(false);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
     setCopied(false);
     setSuccess(false);
     setShowViewOnlyWarning(false);
