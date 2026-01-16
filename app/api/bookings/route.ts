@@ -4,7 +4,7 @@ import { getAuthenticatedClient } from '@/lib/supabaseServer';
 export interface Booking {
   id: string;
   title?: string; // Optional - not in database schema
-  status: 'active' | 'cancelled' | 'completed';
+  status: 'active' | 'checked-in' | 'cancelled' | 'completed';
   start_time: string;
   end_time: string;
   booking_type?: 'workstation' | 'entire_room';
@@ -236,7 +236,7 @@ export async function GET(request: NextRequest) {
           )
         `)
         .eq('user_id', user.id)
-        .in('status', ['active', 'cancelled', 'completed'])
+        .in('status', ['active', 'cancelled', 'completed', 'checked-in'])
         .order('start_time', { ascending: true });
 
       if (queryError) {

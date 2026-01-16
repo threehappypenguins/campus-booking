@@ -61,7 +61,7 @@ SET timezone TO 'America/Halifax';
 -- =============================================
 
 CREATE TYPE room_category AS ENUM ('lab', 'classroom', 'office', 'project_room', 'washroom');
-CREATE TYPE booking_status AS ENUM ('active', 'cancelled', 'completed');
+CREATE TYPE booking_status AS ENUM ('active', 'checked-in', 'cancelled', 'completed');
 CREATE TYPE booking_type AS ENUM ('workstation', 'entire_room');
 
 -- =============================================

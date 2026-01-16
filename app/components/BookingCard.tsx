@@ -1,4 +1,4 @@
-import { Book, Check, MapPin, PaperPlaneTilt, ProjectorScreen, UserPlus, Users, Wheelchair, CalendarCheck } from 'phosphor-react';
+import { Book, Check, MapPin, PaperPlaneTilt, ProjectorScreen, UserPlus, Users, Wheelchair, CalendarCheck, SignOut } from 'phosphor-react';
 import type { Booking } from '@/app/api/bookings/route';
 
 type BookingVariant = 'active' | 'upcoming' | 'past' | 'cancelled';
@@ -11,6 +11,7 @@ interface BookingCardProps {
     onCancel?: (booking: Booking) => void;
     onReBook?: (booking: Booking) => void;
     onDelete?: (booking: Booking) => void;
+    onCheckIn?: (booking: Booking) => void;
 }
 
 const formatDate = (dateString: string): { month: string; day: number } => {
@@ -78,6 +79,7 @@ export default function BookingCard({
     onCancel,
     onReBook,
     onDelete,
+    onCheckIn,
 }: BookingCardProps) {
     const { month, day } = formatDate(booking.start_time);
     const startTime = formatTime(booking.start_time);
@@ -120,19 +122,23 @@ export default function BookingCard({
                         >
                             <div
                                 className="w-12 h-12 rounded-lg flex items-center justify-center"
-                                style={{ backgroundColor: 'var(--color-success)' }}
+                                style={{ backgroundColor: booking.status === 'checked-in' ? 'var(--color-warning)' : 'var(--color-success)' }}
                             >
-                                <span
-                                    className="exclamation-pulse"
-                                    style={{
-                                        color: 'white',
-                                        fontSize: '32px',
-                                        fontWeight: 'bold',
-                                        lineHeight: '1',
-                                    }}
-                                >
-                                    !
-                                </span>
+                                {booking.status === 'checked-in' ? (
+                                    <Check size={28} weight="bold" style={{ color: 'white' }} />
+                                ) : (
+                                    <span
+                                        className="exclamation-pulse"
+                                        style={{
+                                            color: 'white',
+                                            fontSize: '32px',
+                                            fontWeight: 'bold',
+                                            lineHeight: '1',
+                                        }}
+                                    >
+                                        !
+                                    </span>
+                                )}
                             </div>
                         </div>
                     ) : (
@@ -157,9 +163,22 @@ export default function BookingCard({
                         </div>
                     )}
                     <div className="flex-1 flex flex-col" style={{ minHeight: '100%' }}>
-                        <h3 className="font-bold text-lg mb-1" style={{ color: 'var(--color-text)' }}>
-                            {booking.room.room_number}
-                        </h3>
+                        <div className="flex items-center gap-2 mb-1">
+                            <h3 className="font-bold text-lg" style={{ color: 'var(--color-text)' }}>
+                                {booking.room.room_number}
+                            </h3>
+                            {booking.status === 'checked-in' && (
+                                <span
+                                    className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                                    style={{
+                                        backgroundColor: 'var(--color-warning)',
+                                        color: 'white',
+                                    }}
+                                >
+                                    Checked In
+                                </span>
+                            )}
+                        </div>
                         <div className="flex items-center gap-1 text-sm mb-2" style={{ color: 'var(--color-text-muted)' }}>
                             <MapPin size={14} weight="fill" />
                             <span>IT Campus{wingName ? ` • ${wingName}` : ''} • Floor {floor}</span>
@@ -350,14 +369,21 @@ export default function BookingCard({
 
                 {variant === 'active' ? (
                     <button
-                        onClick={() => {
-                            // Check in placeholder
+                        onClick={() => onCheckIn && onCheckIn(booking)}
+                        disabled={!onCheckIn}
+                        className="w-full py-3 rounded-xl font-bold text-white transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                        style={{ 
+                            backgroundColor: booking.status === 'checked-in' 
+                                ? 'var(--color-warning)' 
+                                : 'var(--color-success)' 
                         }}
-                        className="w-full py-3 rounded-xl font-bold text-white transition flex items-center justify-center gap-2"
-                        style={{ backgroundColor: 'var(--color-success)' }}
                     >
-                        <Check size={20} weight="bold" />
-                        Check In Now
+                        {booking.status === 'checked-in' ? (
+                            <SignOut size={20} weight="bold" />
+                        ) : (
+                            <Check size={20} weight="bold" />
+                        )}
+                        {booking.status === 'checked-in' ? 'Leave Early' : 'Check In Now'}
                     </button>
                 ) : (
                     <>
