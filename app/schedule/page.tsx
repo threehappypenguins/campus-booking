@@ -330,7 +330,7 @@ function SchedulePageContent() {
         <td
           className="sticky left-0 z-10 py-3 font-semibold border-r border-b px-2 md:px-4"
           style={{
-            backgroundColor: 'var(--color-bg)',
+            backgroundColor: 'var(--color-surface)',
             borderColor: 'var(--color-border)',
             color: 'var(--color-text)',
             whiteSpace: 'nowrap',
@@ -355,10 +355,10 @@ function SchedulePageContent() {
               className={`px-1 py-1 border-r border-b transition ${canClick ? 'cursor-pointer hover:opacity-80' : 'cursor-not-allowed'}`}
               style={{
                 backgroundColor:
-                  blockState.state === 'class' ? '#005daa' :
-                  blockState.state === 'fully_booked' ? '#e74c3c' :
-                  blockState.state === 'partially_booked' ? '#f39c12' :
-                  blockState.state === 'unavailable' ? '#e5e7eb' : '#ffffff',
+                  blockState.state === 'class' ? 'var(--color-primary-dark)' :
+                  blockState.state === 'fully_booked' ? 'var(--color-error)' :
+                  blockState.state === 'partially_booked' ? 'var(--color-warning)' :
+                  blockState.state === 'unavailable' ? 'var(--color-bg-muted)' : 'var(--color-surface)',
                 borderColor: 'var(--color-border)',
                 minWidth: '60px',
                 minHeight: '40px',
@@ -406,7 +406,7 @@ function SchedulePageContent() {
           </p>
         </div>
 
-        <div className="p-6 rounded-xl shadow-lg mb-8" style={{ backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)' }}>
+        <div className="p-6 rounded-xl shadow-lg mb-8" style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label htmlFor="wing" className="block text-sm font-semibold mb-2" style={{ color: 'var(--color-text)' }}>
@@ -465,17 +465,39 @@ function SchedulePageContent() {
           </div>
         </div>
 
-        {dateError && <div className="p-4 rounded-lg mb-6" style={{ backgroundColor: '#fee', border: '1px solid #fcc', color: '#c33' }}>{dateError}</div>}
-        {error && <div className="p-4 rounded-lg mb-6" style={{ backgroundColor: '#fee', border: '1px solid #fcc', color: '#c33' }}>{error}</div>}
+        {dateError && (
+          <div 
+            className="p-4 rounded-lg mb-6 border"
+            style={{
+              backgroundColor: 'rgba(239, 68, 68, 0.1)',
+              borderColor: 'var(--color-error)',
+              color: 'var(--color-error)',
+            }}
+          >
+            {dateError}
+          </div>
+        )}
+        {error && (
+          <div 
+            className="p-4 rounded-lg mb-6 border"
+            style={{
+              backgroundColor: 'rgba(239, 68, 68, 0.1)',
+              borderColor: 'var(--color-error)',
+              color: 'var(--color-error)',
+            }}
+          >
+            {error}
+          </div>
+        )}
 
         {wing && isDateValid && !loading && hasAnyRooms && (
-          <div className="rounded-xl shadow-lg overflow-hidden" style={{ backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)' }}>
+          <div className="rounded-xl shadow-lg overflow-hidden" style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse" style={{ minWidth: '800px' }}>
                 <thead>
                   <tr>
                     <th className="sticky left-0 z-10 py-3 text-left font-semibold border-r border-b px-2 md:px-4"
-                      style={{ backgroundColor: 'var(--color-bg)', borderColor: 'var(--color-border)', color: 'var(--color-text)', whiteSpace: 'nowrap' }}>
+                      style={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)', color: 'var(--color-text)', whiteSpace: 'nowrap' }}>
                       Room
                     </th>
                     {timeSlots.map((timeSlot) => (
@@ -527,19 +549,19 @@ function SchedulePageContent() {
         )}
 
         {loading && (
-          <div className="p-8 rounded-xl text-center" style={{ backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)' }}>
+          <div className="p-8 rounded-xl text-center" style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
             <p style={{ color: 'var(--color-text-muted)' }}>Loading schedule data...</p>
           </div>
         )}
 
         {wing && isDateValid && !loading && !hasAnyRooms && (
-          <div className="p-8 rounded-xl text-center" style={{ backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)' }}>
+          <div className="p-8 rounded-xl text-center" style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
             <p style={{ color: 'var(--color-text-muted)' }}>No rooms found for the selected wing.</p>
           </div>
         )}
 
         {wing && isDateValid && !loading && hasAnyRooms && (
-          <div className="mt-6 p-4 rounded-lg" style={{ backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)' }}>
+          <div className="mt-6 p-4 rounded-lg" style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
             <div className="flex flex-wrap gap-4 items-center">
               <span className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>Legend:</span>
               <div className="flex items-center gap-2">
@@ -586,7 +608,7 @@ export default function SchedulePage() {
     <Suspense fallback={
       <main className="min-h-screen p-4 md:p-8" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
         <div className="max-w-[95vw] mx-auto">
-          <div className="p-8 rounded-xl text-center" style={{ backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)' }}>
+          <div className="p-8 rounded-xl text-center" style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
             <p style={{ color: 'var(--color-text-muted)' }}>Loading...</p>
           </div>
         </div>

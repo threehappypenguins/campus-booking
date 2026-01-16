@@ -433,7 +433,7 @@ function NewBookingPageContent() {
       <div 
         className="border-b px-4 sm:px-6 py-4 shadow-sm"
         style={{
-          backgroundColor: 'var(--color-bg)',
+          backgroundColor: 'var(--color-surface)',
           borderColor: 'var(--color-border)',
         }}
       >
@@ -484,7 +484,7 @@ function NewBookingPageContent() {
                 <div className="flex items-center gap-3">
                   <Users size={24} style={{ color: 'var(--color-primary)' }} />
                   <div>
-                    <div className="text-sm text-slate-600">workstations</div>
+                    <div className="text-sm" style={{ color: 'var(--color-text-muted)' }}>workstations</div>
                     <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
                       {roomDetails.workstations || 'N/A'} workstations
                     </div>
@@ -526,7 +526,7 @@ function NewBookingPageContent() {
           <div 
             className="rounded-xl shadow-md p-6 mb-6 border"
             style={{
-              backgroundColor: 'var(--color-bg)',
+              backgroundColor: 'var(--color-surface)',
               borderColor: 'var(--color-border)',
             }}
           >
@@ -680,7 +680,7 @@ function NewBookingPageContent() {
                       <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
                         {availability.canBookSpace ? 'Spaces Available' : 'No Spaces Available'}
                       </div>
-                      <div className="text-sm text-slate-600">
+                      <div className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
                         {availability.availableSpaces} of {availability.workstations} workstations available
                       </div>
                     </div>
