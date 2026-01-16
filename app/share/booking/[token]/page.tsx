@@ -105,7 +105,7 @@ export default function SharedBookingPage() {
           startTime: availabilityParams.startTime,
           endTime: availabilityParams.endTime,
         });
-        const res = await fetch(`/api/public-availability?${params.toString()}`);
+        const res = await fetch(`/api/availability?${params.toString()}`);
         const data = await res.json();
         if (res.ok && data?.data) {
           setAvailability({
