@@ -1,13 +1,76 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 
-import {User, Shield, Bell, Moon, Globe, Question, SignOut,} from "phosphor-react";
+import { Bell, Globe, Moon, Question, Shield, SignOut, User } from "phosphor-react";
+import { supabase } from "@/lib/supabase";
+import { useCurrentUser } from "@/app/hooks/useAuth";
 import { useTheme } from "@/app/hooks/useTheme";
 
 export default function SettingsPage() {
     const router = useRouter();
+    const user = useCurrentUser();
+    const [profile, setProfile] = useState({
+        fullName: "",
+        email: "",
+        isStaff: false,
+    });
+    const [isProfileLoading, setIsProfileLoading] = useState(true);
+
+    useEffect(() => {
+        let isMounted = true;
+
+        const loadProfile = async () => {
+            if (!user) {
+                setIsProfileLoading(true);
+                return;
+            }
+
+            setIsProfileLoading(true);
+
+            const { data, error } = await supabase
+                .from("profiles")
+                .select("full_name, email, is_staff")
+                .eq("id", user.id)
+                .single();
+
+            if (!isMounted) return;
+
+            if (error) {
+                console.error("Failed to load profile:", error);
+                setProfile({
+                    fullName: user.user_metadata?.full_name ?? "Student",
+                    email: user.email ?? "",
+                    isStaff: false,
+                });
+                setIsProfileLoading(false);
+                return;
+            }
+
+            setProfile({
+                fullName: data?.full_name ?? user.user_metadata?.full_name ?? "Student",
+                email: data?.email ?? user.email ?? "",
+                isStaff: data?.is_staff ?? false,
+            });
+            setIsProfileLoading(false);
+        };
+
+        loadProfile();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [user]);
+
+    const displayName = profile.fullName || user?.user_metadata?.full_name || "";
+    const displayEmail = profile.email || user?.email || "";
+    const avatarInitial = isProfileLoading ? "?" : displayName.trim().charAt(0).toUpperCase() || "S";
+
+    const handleLogout = async () => {
+        await supabase.auth.signOut();
+        router.push("/login");
+    };
 
     return (
         <div className="mx-auto max-w-md px-4 py-6 space-y-6">
@@ -17,15 +80,15 @@ export default function SettingsPage() {
             {/* Profile Card (Read-only) */}
             <section className="bg-bg rounded-xl border border-border p-4 flex items-center gap-4">
                 <div className="h-12 w-12 rounded-full bg-[#005daa] flex items-center justify-center text-white font-semibold text-lg">
-                    A
+                    {avatarInitial}
                 </div>
 
                 <div className="flex flex-col">
                     <span className="font-medium text-color-text">
-                        Alex Student
+                        {isProfileLoading ? "Loading..." : displayName}
                     </span>
                     <span className="text-sm text-(--color-text-muted)">
-                        michael.chudnovsky@gmail.com
+                        {isProfileLoading ? "Loading..." : displayEmail}
                     </span>
                     <span className="text-xs text-(--color-text-muted)">
                         Student ID: W0123456
@@ -94,7 +157,7 @@ export default function SettingsPage() {
             <section className="pt-4">
             <button
                 type="button"
-                onClick={() => router.push("/")}
+                onClick={handleLogout}
                 className="w-full flex items-center justify-center gap-2 rounded-xl border py-3 font-medium transition-colors"
                 style={{
                     borderColor: 'var(--color-error)',
@@ -108,7 +171,7 @@ export default function SettingsPage() {
                 }}
             >
                 <SignOut size={20} />
-                Sign Out
+                Log Out
             </button>
             </section>
 

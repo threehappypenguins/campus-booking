@@ -247,15 +247,15 @@ export default function HelpCenterPage() {
         >
           <QuickLink
             label="NSCC Student Services"
-            url="https://www.nscc.ca/student-services/index.asp"
+            url="https://www.nscc.ca/getstarted/student-supports/ask-student-services.aspx"
           />
           <QuickLink
             label="IT Help Desk"
-            url="https://www.nscc.ca/it-services/index.asp"
+            url="https://www.nscc.ca/student-experience/student-supports/technical-supports/help.asp"
           />
           <QuickLink
             label="Library Resources"
-            url="https://library.nscc.ca"
+            url="https://www.nscc.ca/library/index.asp"
           />
         </div>
       </section>
