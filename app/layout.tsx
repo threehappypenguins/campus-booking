@@ -67,8 +67,7 @@ export default function RootLayout({
             __html: `
               (function() {
                 const theme = localStorage.getItem('theme-preference');
-                const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                const isDark = theme === 'dark' || (!theme && systemPrefersDark);
+                const isDark = theme === 'dark';
                 if (isDark) {
                   document.documentElement.setAttribute('data-theme', 'dark');
                 }
