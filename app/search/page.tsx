@@ -366,11 +366,75 @@ export default function SearchPage() {
                             border: '1px solid var(--color-border)'
                         }}
                     >
-                        <div className="flex items-center gap-2 mb-4">
-                            <MagnifyingGlass size={20} style={{ color: 'var(--color-text-muted)' }} />
-                            <h2 className="text-lg font-semibold" style={{ color: 'var(--color-text)' }}>
-                                Book a Space
-                            </h2>
+                        {/* Mobile: Buttons above "Book a Space" */}
+                        <div className="sm:hidden mb-3">
+                            <div style={{ width: '66.666667%', marginLeft: '33.333333%' }}>
+                                <p className="text-xs font-semibold mb-2 text-right" style={{ color: 'var(--color-text-muted)' }}>
+                                    Search by:
+                                </p>
+                                <div className="flex items-center gap-2">
+                                <button
+                                    onClick={() => router.push('/map')}
+                                    className="flex-1 px-3 py-2 rounded-lg font-bold text-xs transition flex items-center justify-center gap-1.5 hover:opacity-90 active:scale-95"
+                                    style={{
+                                        backgroundColor: 'var(--color-bg-muted)',
+                                        color: 'var(--color-text)',
+                                        border: '2px solid var(--color-primary)'
+                                    }}
+                                >
+                                    <MapTrifold size={16} weight="regular" />
+                                    <span>Map</span>
+                                </button>
+                                <button
+                                    onClick={() => router.push('/schedule')}
+                                    className="flex-1 px-3 py-2 rounded-lg font-bold text-xs transition flex items-center justify-center gap-1.5 hover:opacity-90 active:scale-95"
+                                    style={{
+                                        backgroundColor: 'var(--color-bg-muted)',
+                                        color: 'var(--color-text)',
+                                        border: '2px solid var(--color-primary)'
+                                    }}
+                                >
+                                    <CalendarBlank size={16} weight="regular" />
+                                    <span>Schedule</span>
+                                </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-row items-center justify-between gap-3 mb-4">
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                                <MagnifyingGlass size={20} style={{ color: 'var(--color-text-muted)' }} />
+                                <h2 className="text-lg font-semibold whitespace-nowrap" style={{ color: 'var(--color-text)' }}>
+                                    Book a Space
+                                </h2>
+                            </div>
+                            {/* Desktop: Buttons on the right */}
+                            <div className="hidden sm:flex items-center gap-2 flex-shrink-0">
+                                <button
+                                    onClick={() => router.push('/map')}
+                                    className="px-5 py-2.5 rounded-lg font-bold text-base transition flex items-center gap-2 hover:opacity-90 active:scale-95 whitespace-nowrap"
+                                    style={{
+                                        backgroundColor: 'var(--color-bg-muted)',
+                                        color: 'var(--color-text)',
+                                        border: '2px solid var(--color-primary)'
+                                    }}
+                                >
+                                    <MapTrifold size={20} weight="regular" />
+                                    <span>Search on Map</span>
+                                </button>
+                                <button
+                                    onClick={() => router.push('/schedule')}
+                                    className="px-5 py-2.5 rounded-lg font-bold text-base transition flex items-center gap-2 hover:opacity-90 active:scale-95 whitespace-nowrap"
+                                    style={{
+                                        backgroundColor: 'var(--color-bg-muted)',
+                                        color: 'var(--color-text)',
+                                        border: '2px solid var(--color-primary)'
+                                    }}
+                                >
+                                    <CalendarBlank size={20} weight="regular" />
+                                    <span>Search by Schedule</span>
+                                </button>
+                            </div>
                         </div>
 
                         <div className="flex items-center gap-3 mb-3">
@@ -681,64 +745,62 @@ export default function SearchPage() {
                         </div>
                     ) : results.length > 0 ? (
                         <div>
-                            <div className="flex items-center justify-between mb-6">
-                                <h2 className="text-2xl font-bold" style={{ color: 'var(--color-text)' }}>
-                                    Available Rooms
-                                </h2>
+                            <h2 className="text-2xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>
+                                Available Rooms
+                            </h2>
 
-                                {/* Tabs */}
-                                <div className="flex gap-2">
+                            {/* Tabs */}
+                            <div className="flex flex-wrap gap-2 mb-6">
+                                <button
+                                    onClick={() => setActiveTab('all')}
+                                    className="px-4 py-2 rounded-lg font-semibold transition whitespace-nowrap"
+                                    style={
+                                        activeTab === 'all'
+                                            ? { backgroundColor: 'var(--color-primary)', color: 'white' }
+                                            : { backgroundColor: 'transparent', color: 'var(--color-text)' }
+                                    }
+                                >
+                                    All ({totalResults})
+                                </button>
+                                {results.filter(r => r.room_type === 'Classroom').length > 0 && (
                                     <button
-                                        onClick={() => setActiveTab('all')}
-                                        className="px-4 py-2 rounded-lg font-semibold transition"
+                                        onClick={() => setActiveTab('Classroom')}
+                                        className="px-4 py-2 rounded-lg font-semibold transition whitespace-nowrap"
                                         style={
-                                            activeTab === 'all'
+                                            activeTab === 'Classroom'
                                                 ? { backgroundColor: 'var(--color-primary)', color: 'white' }
                                                 : { backgroundColor: 'transparent', color: 'var(--color-text)' }
                                         }
                                     >
-                                        All ({totalResults})
+                                        Classrooms ({results.filter(r => r.room_type === 'Classroom').length})
                                     </button>
-                                    {results.filter(r => r.room_type === 'Classroom').length > 0 && (
-                                        <button
-                                            onClick={() => setActiveTab('Classroom')}
-                                            className="px-4 py-2 rounded-lg font-semibold transition"
-                                            style={
-                                                activeTab === 'Classroom'
-                                                    ? { backgroundColor: 'var(--color-primary)', color: 'white' }
-                                                    : { backgroundColor: 'transparent', color: 'var(--color-text)' }
-                                            }
-                                        >
-                                            Classrooms ({results.filter(r => r.room_type === 'Classroom').length})
-                                        </button>
-                                    )}
-                                    {results.filter(r => r.room_type === 'Lab').length > 0 && (
-                                        <button
-                                            onClick={() => setActiveTab('Lab')}
-                                            className="px-4 py-2 rounded-lg font-semibold transition"
-                                            style={
-                                                activeTab === 'Lab'
-                                                    ? { backgroundColor: 'var(--color-primary)', color: 'white' }
-                                                    : { backgroundColor: 'transparent', color: 'var(--color-text)' }
-                                            }
-                                        >
-                                            Labs ({results.filter(r => r.room_type === 'Lab').length})
-                                        </button>
-                                    )}
-                                    {results.filter(r => r.room_type === 'Project Room').length > 0 && (
-                                        <button
-                                            onClick={() => setActiveTab('Project Room')}
-                                            className="px-4 py-2 rounded-lg font-semibold transition"
-                                            style={
-                                                activeTab === 'Project Room'
-                                                    ? { backgroundColor: 'var(--color-primary)', color: 'white' }
-                                                    : { backgroundColor: 'transparent', color: 'var(--color-text)' }
-                                            }
-                                        >
-                                            Project Rooms ({results.filter(r => r.room_type === 'Project Room').length})
-                                        </button>
-                                    )}
-                                </div>
+                                )}
+                                {results.filter(r => r.room_type === 'Lab').length > 0 && (
+                                    <button
+                                        onClick={() => setActiveTab('Lab')}
+                                        className="px-4 py-2 rounded-lg font-semibold transition whitespace-nowrap"
+                                        style={
+                                            activeTab === 'Lab'
+                                                ? { backgroundColor: 'var(--color-primary)', color: 'white' }
+                                                : { backgroundColor: 'transparent', color: 'var(--color-text)' }
+                                        }
+                                    >
+                                        Labs ({results.filter(r => r.room_type === 'Lab').length})
+                                    </button>
+                                )}
+                                {results.filter(r => r.room_type === 'Project Room').length > 0 && (
+                                    <button
+                                        onClick={() => setActiveTab('Project Room')}
+                                        className="px-4 py-2 rounded-lg font-semibold transition whitespace-nowrap"
+                                        style={
+                                            activeTab === 'Project Room'
+                                                ? { backgroundColor: 'var(--color-primary)', color: 'white' }
+                                                : { backgroundColor: 'transparent', color: 'var(--color-text)' }
+                                        }
+                                    >
+                                        Project Rooms ({results.filter(r => r.room_type === 'Project Room').length})
+                                    </button>
+                                )}
                             </div>
 
                             {/* Filter results based on active tab */}
