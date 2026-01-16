@@ -8,6 +8,7 @@ import { fetchWithAuth } from '@/lib/api';
 import { BUILDING_HOURS } from '@/lib/types';
 import { getDayOfWeek } from '@/lib/availability';
 import RoomMapModal from '@/app/components/RoomMapModal';
+import CheckInModal from '@/app/components/CheckInModal';
 
 interface RoomDetails {
   id: string;
@@ -62,6 +63,8 @@ function NewBookingPageContent() {
   const [creatingBooking, setCreatingBooking] = useState(false);
   const [showMapModal, setShowMapModal] = useState(false);
   const [mapRoomId, setMapRoomId] = useState<string | null>(null);
+  const [showCheckInModal, setShowCheckInModal] = useState(false);
+  const [newBookingId, setNewBookingId] = useState<string | null>(null);
 
   const deleteCancelledBooking = async () => {
     if (!cancelIdParam) {
@@ -180,12 +183,14 @@ function NewBookingPageContent() {
       const now = new Date();
       const currentHour = now.getHours();
       const currentMinute = now.getMinutes();
+      // Round down to current 30-minute block (e.g., 4:07 -> 4:00, 4:37 -> 4:30)
+      const currentBlockMinute = Math.floor(currentMinute / 30) * 30;
       
-      // Filter out past times - add 1 minute buffer
+      // Filter out past times - allow current 30-minute block
       const filteredTimes = allTimes.filter(time => {
         const [hour, minute] = time.split(':').map(Number);
         if (hour > currentHour) return true;
-        if (hour === currentHour && minute >= currentMinute) return true; // Allow current time slot
+        if (hour === currentHour && minute >= currentBlockMinute) return true; // Allow current 30-minute block
         return false;
       });
       
@@ -194,7 +199,7 @@ function NewBookingPageContent() {
       // If current start time is in the past, reset it
       if (startTime) {
         const [startHour, startMin] = startTime.split(':').map(Number);
-        if (startHour < currentHour || (startHour === currentHour && startMin < currentMinute)) {
+        if (startHour < currentHour || (startHour === currentHour && startMin < currentBlockMinute)) {
           if (filteredTimes.length > 0) {
             setStartTime(filteredTimes[0]);
             setEndTime(''); // Reset end time
@@ -363,9 +368,30 @@ function NewBookingPageContent() {
 
       await deleteCancelledBooking();
 
-      // Show success message and redirect
-      alert('Booking created successfully!');
-      router.push('/bookings');
+      // Check if booking is for current time slot (within current 30-minute block)
+      const bookingStartTime = new Date(result.data.start_time);
+      const currentTime = new Date();
+      const currentBlockMinute = Math.floor(currentTime.getMinutes() / 30) * 30;
+      const currentBlockTime = new Date(currentTime);
+      currentBlockTime.setMinutes(currentBlockMinute, 0, 0);
+      currentBlockTime.setSeconds(0, 0);
+      
+      // Compare dates and times (ignore seconds/milliseconds)
+      const bookingDate = new Date(bookingStartTime);
+      bookingDate.setSeconds(0, 0);
+      bookingDate.setMilliseconds(0);
+      
+      const isCurrentTimeSlot = bookingDate.getTime() === currentBlockTime.getTime();
+
+      if (isCurrentTimeSlot && result.data.id) {
+        // Show check-in modal for current time slot
+        setNewBookingId(result.data.id);
+        setShowCheckInModal(true);
+      } else {
+        // Show success message and redirect
+        alert('Booking created successfully!');
+        router.push('/bookings');
+      }
     } catch (error) {
       console.error('Error creating booking:', error);
       const errorMessage = error instanceof Error ? error.message : 'Failed to create booking';
@@ -465,9 +491,30 @@ function NewBookingPageContent() {
 
       await deleteCancelledBooking();
 
-      // Show success message and redirect
-      alert('Private booking created successfully!');
-      router.push('/bookings');
+      // Check if booking is for current time slot (within current 30-minute block)
+      const bookingStartTime = new Date(result.data.start_time);
+      const currentTime = new Date();
+      const currentBlockMinute = Math.floor(currentTime.getMinutes() / 30) * 30;
+      const currentBlockTime = new Date(currentTime);
+      currentBlockTime.setMinutes(currentBlockMinute, 0, 0);
+      currentBlockTime.setSeconds(0, 0);
+      
+      // Compare dates and times (ignore seconds/milliseconds)
+      const bookingDate = new Date(bookingStartTime);
+      bookingDate.setSeconds(0, 0);
+      bookingDate.setMilliseconds(0);
+      
+      const isCurrentTimeSlot = bookingDate.getTime() === currentBlockTime.getTime();
+
+      if (isCurrentTimeSlot && result.data.id) {
+        // Show check-in modal for current time slot
+        setNewBookingId(result.data.id);
+        setShowCheckInModal(true);
+      } else {
+        // Show success message and redirect
+        alert('Private booking created successfully!');
+        router.push('/bookings');
+      }
     } catch (error) {
       console.error('Error creating private booking:', error);
       const errorMessage = error instanceof Error ? error.message : 'Failed to create booking';
@@ -475,6 +522,38 @@ function NewBookingPageContent() {
     } finally {
       setCreatingBooking(false);
     }
+  };
+
+  const handleCheckIn = async () => {
+    if (!newBookingId) return;
+
+    try {
+      const response = await fetchWithAuth(`/api/bookings/${newBookingId}/checkin`, {
+        method: 'PATCH',
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Failed to check in');
+      }
+
+      // Show success and redirect
+      alert('Checked in successfully!');
+      router.push('/bookings');
+    } catch (error) {
+      console.error('Error checking in:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Failed to check in';
+      alert(errorMessage);
+      throw error; // Re-throw so modal can handle it
+    }
+  };
+
+  const handleCloseCheckInModal = () => {
+    setShowCheckInModal(false);
+    setNewBookingId(null);
+    // Redirect to bookings page
+    router.push('/bookings');
   };
 
   if (loading) {
@@ -933,6 +1012,16 @@ function NewBookingPageContent() {
             setMapRoomId(null);
           }}
           roomId={mapRoomId}
+        />
+      )}
+
+      {/* Check-In Modal */}
+      {roomDetails && (
+        <CheckInModal
+          isOpen={showCheckInModal}
+          onClose={handleCloseCheckInModal}
+          onCheckIn={handleCheckIn}
+          roomNumber={roomDetails.room_number}
         />
       )}
     </div>

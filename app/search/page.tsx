@@ -79,9 +79,12 @@ const isPastTime = (dateStr: string, timeStr: string): boolean => {
     const [hour, minute] = timeStr.split(':').map(Number);
     const currentHour = now.getHours();
     const currentMinute = now.getMinutes();
+    // Round down to current 30-minute block (e.g., 4:07 -> 4:00, 4:37 -> 4:30)
+    const currentBlockMinute = Math.floor(currentMinute / 30) * 30;
     
     if (hour < currentHour) return true;
-    if (hour === currentHour && minute <= currentMinute) return true;
+    // Allow current 30-minute block, only block times before current block are past
+    if (hour === currentHour && minute < currentBlockMinute) return true;
     
     return false;
 };
@@ -220,11 +223,13 @@ export default function SearchPage() {
             const now = new Date();
             const currentHour = now.getHours();
             const currentMinute = now.getMinutes();
+            // Round down to current 30-minute block (e.g., 4:07 -> 4:00, 4:37 -> 4:30)
+            const currentBlockMinute = Math.floor(currentMinute / 30) * 30;
             
             const filteredTimes = allTimes.filter(time => {
                 const [hour, minute] = time.split(':').map(Number);
                 if (hour > currentHour) return true;
-                if (hour === currentHour && minute > currentMinute) return true;
+                if (hour === currentHour && minute >= currentBlockMinute) return true;
                 return false;
             });
             
