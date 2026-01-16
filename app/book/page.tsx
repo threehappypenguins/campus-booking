@@ -2,11 +2,12 @@
 
 import { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, CalendarBlank, Clock, MapPin, Users, CheckCircle, XCircle, Lock } from 'phosphor-react';
+import { ArrowLeft, CalendarBlank, Clock, MapPin, Users, CheckCircle, XCircle, Lock, MapTrifold } from 'phosphor-react';
 import { supabase } from '@/lib/supabase';
 import { fetchWithAuth } from '@/lib/api';
 import { BUILDING_HOURS } from '@/lib/types';
 import { getDayOfWeek } from '@/lib/availability';
+import RoomMapModal from '@/app/components/RoomMapModal';
 
 interface RoomDetails {
   id: string;
@@ -55,6 +56,8 @@ function NewBookingPageContent() {
   const [availability, setAvailability] = useState<AvailabilityData | null>(null);
   const [checkingAvailability, setCheckingAvailability] = useState(false);
   const [creatingBooking, setCreatingBooking] = useState(false);
+  const [showMapModal, setShowMapModal] = useState(false);
+  const [mapRoomId, setMapRoomId] = useState<string | null>(null);
 
   // Fetch room details - handle both roomId (UUID) and room (room number)
   useEffect(() => {
@@ -75,7 +78,7 @@ function NewBookingPageContent() {
             category,
             has_projector,
             is_accessible,
-            wings (
+            wings!inner (
               name,
               floor
             )
@@ -96,8 +99,9 @@ function NewBookingPageContent() {
 
         // Transform the data to match RoomDetails interface
         const roomData = data as any;
-        const wingData = Array.isArray(roomData.wings) && roomData.wings.length > 0 
-          ? roomData.wings[0] 
+        // When using !inner, wings is returned as a single object, not an array
+        const wingData = roomData.wings 
+          ? (Array.isArray(roomData.wings) ? roomData.wings[0] : roomData.wings)
           : null;
 
         // Store the roomId for later use
@@ -276,6 +280,40 @@ function NewBookingPageContent() {
 
     setCreatingBooking(true);
     try {
+      // Redundancy check: Verify availability one more time before booking
+      // This prevents double bookings if someone else booked while the user was on the page
+      const checkParams = new URLSearchParams({
+        roomId,
+        date,
+        startTime,
+        endTime,
+      });
+      
+      const checkResponse = await fetchWithAuth(`/api/bookings/check-availability?${checkParams.toString()}`);
+      const checkResult = await checkResponse.json();
+      
+      if (!checkResponse.ok || !checkResult.success) {
+        throw new Error(checkResult.message || 'Failed to verify availability');
+      }
+      
+      if (!checkResult.data.canBookSpace) {
+        alert('This space is no longer available. It may have been booked by someone else. Please refresh the page and try again.');
+        // Refresh availability to show current state
+        const refreshParams = new URLSearchParams({
+          roomId,
+          date,
+          startTime,
+          endTime,
+        });
+        const refreshResponse = await fetchWithAuth(`/api/bookings/check-availability?${refreshParams.toString()}`);
+        const refreshResult = await refreshResponse.json();
+        if (refreshResponse.ok && refreshResult.success) {
+          setAvailability(refreshResult.data);
+        }
+        setCreatingBooking(false);
+        return;
+      }
+
       // Convert date and time to full ISO timestamps
       const endDateTime = new Date(`${date}T${endTime}:00`);
 
@@ -342,6 +380,40 @@ function NewBookingPageContent() {
 
     setCreatingBooking(true);
     try {
+      // Redundancy check: Verify availability one more time before booking
+      // This prevents double bookings if someone else booked while the user was on the page
+      const checkParams = new URLSearchParams({
+        roomId,
+        date,
+        startTime,
+        endTime,
+      });
+      
+      const checkResponse = await fetchWithAuth(`/api/bookings/check-availability?${checkParams.toString()}`);
+      const checkResult = await checkResponse.json();
+      
+      if (!checkResponse.ok || !checkResult.success) {
+        throw new Error(checkResult.message || 'Failed to verify availability');
+      }
+      
+      if (!checkResult.data.canBookPrivate) {
+        alert('This room is no longer available for private booking. It may have been booked by someone else. Please refresh the page and try again.');
+        // Refresh availability to show current state
+        const refreshParams = new URLSearchParams({
+          roomId,
+          date,
+          startTime,
+          endTime,
+        });
+        const refreshResponse = await fetchWithAuth(`/api/bookings/check-availability?${refreshParams.toString()}`);
+        const refreshResult = await refreshResponse.json();
+        if (refreshResponse.ok && refreshResult.success) {
+          setAvailability(refreshResult.data);
+        }
+        setCreatingBooking(false);
+        return;
+      }
+
       // Convert date and time to full ISO timestamps
       const endDateTime = new Date(`${date}T${endTime}:00`);
 
@@ -460,7 +532,7 @@ function NewBookingPageContent() {
           </h1>
           {roomDetails?.wing && (
             <p style={{ color: 'var(--color-text-muted)' }}>
-              {roomDetails.wing.name} • Level {roomDetails.wing.floor}
+              {roomDetails.wing.name ? `${roomDetails.wing.name} • Floor ${roomDetails.wing.floor}` : `Floor ${roomDetails.wing.floor}`}
             </p>
           )}
         </div>
@@ -486,18 +558,35 @@ function NewBookingPageContent() {
                   <div>
                     <div className="text-sm" style={{ color: 'var(--color-text-muted)' }}>workstations</div>
                     <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
-                      {roomDetails.workstations || 'N/A'} workstations
+                      {roomDetails.workstations && roomDetails.workstations > 0 
+                        ? `${roomDetails.workstations} workstations` 
+                        : 'N/A'}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-start gap-3">
                   <MapPin size={24} style={{ color: 'var(--color-primary)' }} />
-                  <div>
+                  <div className="flex-1">
                     <div className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Location</div>
-                    <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
-                      {roomDetails.wing?.name} • Level {roomDetails.wing?.floor}
+                    <div className="font-semibold mb-2" style={{ color: 'var(--color-text)' }}>
+                      {roomDetails.wing?.name ? `${roomDetails.wing.name} • Floor ${roomDetails.wing.floor}` : roomDetails.wing?.floor ? `Floor ${roomDetails.wing.floor}` : 'N/A'}
                     </div>
+                    <button
+                      onClick={() => {
+                        setMapRoomId(roomDetails.room_number);
+                        setShowMapModal(true);
+                      }}
+                      className="py-1.5 px-3 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
+                      style={{
+                        backgroundColor: 'var(--color-bg-muted)',
+                        color: 'var(--color-text)',
+                        border: '1px solid var(--color-border)',
+                      }}
+                    >
+                      <MapTrifold size={16} weight="regular" />
+                      See on Map
+                    </button>
                   </div>
                 </div>
 
@@ -670,21 +759,24 @@ function NewBookingPageContent() {
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-3">
-                    {availability.canBookSpace ? (
-                      <CheckCircle size={24} weight="fill" style={{ color: 'var(--color-success)' }} />
-                    ) : (
-                      <XCircle size={24} weight="fill" style={{ color: 'var(--color-error)' }} />
-                    )}
-                    <div>
-                      <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
-                        {availability.canBookSpace ? 'Spaces Available' : 'No Spaces Available'}
-                      </div>
-                      <div className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
-                        {availability.availableSpaces} of {availability.workstations} workstations available
+                  // Only show availability status for rooms with workstations (not project rooms)
+                  roomDetails?.workstations && roomDetails.workstations > 0 && (
+                    <div className="flex items-center gap-3">
+                      {availability.canBookSpace ? (
+                        <CheckCircle size={24} weight="fill" style={{ color: 'var(--color-success)' }} />
+                      ) : (
+                        <XCircle size={24} weight="fill" style={{ color: 'var(--color-error)' }} />
+                      )}
+                      <div>
+                        <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                          {availability.canBookSpace ? 'Spaces Available' : 'No Spaces Available'}
+                        </div>
+                        <div className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
+                          {availability.availableSpaces} of {availability.workstations} workstations available
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )
                 )}
 
                 {availability.canBookPrivate && !availability.hasClassConflict && (
@@ -736,31 +828,33 @@ function NewBookingPageContent() {
 
           {/* Action Buttons */}
           <div className="space-y-3">
-            <button
-              onClick={handleBookSpace}
-              disabled={!availability?.canBookSpace || creatingBooking}
-              className="w-full py-4 px-6 rounded-lg font-bold text-white text-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              style={{
-                backgroundColor: availability?.canBookSpace && !creatingBooking ? 'var(--color-primary)' : '#9CA3AF',
-              }}
-            >
-              {creatingBooking ? (
-                <>
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                  Creating Booking...
-                </>
-              ) : availability?.canBookSpace ? (
-                <>
-                  <CheckCircle size={24} weight="fill" />
-                  Book Now
-                </>
-              ) : (
-                <>
-                  <Lock size={24} weight="fill" />
-                  Book Now (Unavailable)
-                </>
-              )}
-            </button>
+            {/* Only show "Book Now" button for rooms with workstations (not project rooms) */}
+            {roomDetails?.workstations && roomDetails.workstations > 0 && (
+              <button
+                onClick={handleBookSpace}
+                disabled={!availability?.canBookSpace || creatingBooking}
+                className="w-full py-4 px-6 rounded-lg font-bold text-white text-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                style={{
+                  backgroundColor: availability?.canBookSpace && !creatingBooking ? 'var(--color-primary)' : '#9CA3AF',
+                }}
+              >
+                {creatingBooking ? (
+                  <>
+                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                    Creating Booking...
+                  </>
+                ) : (
+                  <>
+                    {availability?.canBookSpace ? (
+                      <CheckCircle size={24} weight="fill" />
+                    ) : (
+                      <Lock size={24} weight="fill" />
+                    )}
+                    Book Space Now
+                  </>
+                )}
+              </button>
+            )}
 
             {availability?.canBookPrivate && (
               <button
@@ -789,6 +883,18 @@ function NewBookingPageContent() {
           </div>
         </div>
       </div>
+      
+      {/* Room Map Modal */}
+      {mapRoomId && (
+        <RoomMapModal
+          isOpen={showMapModal}
+          onClose={() => {
+            setShowMapModal(false);
+            setMapRoomId(null);
+          }}
+          roomId={mapRoomId}
+        />
+      )}
     </div>
   );
 }

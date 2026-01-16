@@ -10,39 +10,18 @@ import { useCurrentUser } from '@/app/hooks/useAuth';
 import { fetchWithAuth } from '@/lib/api';
 import BookingCard from '@/app/components/BookingCard';
 import type { Booking } from '@/app/api/bookings/route';
+import { BUILDING_HOURS } from '@/lib/types';
+import { getDayOfWeek } from '@/lib/availability';
 
 
 interface BookingsApiResponse {
     success: boolean;
+    message?: string;
     data: {
         upcoming: Booking[];
         past: Booking[];
     };
 }
-
-// Helper function to get next available 30-minute time slot
-const getNextTimeSlot = (): string => {
-    const now = new Date();
-    const minutes = now.getMinutes();
-    const hours = now.getHours();
-    
-    // Round up to next 30-minute mark
-    let nextMinutes = minutes <= 30 ? 30 : 60;
-    let nextHours = hours;
-    
-    if (nextMinutes === 60) {
-        nextMinutes = 0;
-        nextHours = hours + 1;
-    }
-    
-    // If it's past 4:00 PM or would go past 4:00 PM, default to 9:00 AM tomorrow
-    if (nextHours >= 16) {
-        nextHours = 9;
-        nextMinutes = 0;
-    }
-    
-    return `${String(nextHours).padStart(2, '0')}:${String(nextMinutes).padStart(2, '0')}`;
-};
 
 // Helper function to get next open day (skip Sunday only)
 const getNextOpenDay = (date: Date): string => {
@@ -57,6 +36,13 @@ const getNextOpenDay = (date: Date): string => {
     return nextDay.toISOString().split('T')[0];
 };
 
+// Helper function to check if a date is Sunday
+const isSunday = (dateStr: string): boolean => {
+    const [year, month, day] = dateStr.split('-').map(Number);
+    const date = new Date(year, month - 1, day);
+    return date.getDay() === 0;
+};
+
 export default function DashboardPage(){
     const router = useRouter();
     const user = useCurrentUser();
@@ -64,17 +50,38 @@ export default function DashboardPage(){
         const today = new Date();
         return today.toISOString().split('T')[0];
     });
-    const [searchTime, setSearchTime] = useState<string>(() => getNextTimeSlot());
+    const [searchTime, setSearchTime] = useState<string>('09:00');
     const [duration, setDuration] = useState<string>('0.5');
     const [availableTimeOptions, setAvailableTimeOptions] = useState<string[]>([]);
 
     // Generate available time options based on selected date
     useEffect(() => {
-        const allTimes = [
-            '08:00', '08:30', '09:00', '09:30', '10:00', '10:30',
-            '11:00', '11:30', '12:00', '12:30', '13:00', '13:30',
-            '14:00', '14:30', '15:00', '15:30', '16:00'
-        ];
+        if (!searchDate) {
+            setAvailableTimeOptions([]);
+            return;
+        }
+
+        const dayOfWeek = getDayOfWeek(searchDate);
+        const hours = BUILDING_HOURS.getHours(dayOfWeek);
+        
+        if (!hours) {
+            // Building is closed (Sunday)
+            setAvailableTimeOptions([]);
+            return;
+        }
+
+        // Generate time slots based on building hours
+        const allTimes: string[] = [];
+        const [startHour, startMinute] = hours.start.split(':').map(Number);
+        const [endHour, endMinute] = hours.end.split(':').map(Number);
+        
+        for (let hour = startHour; hour <= endHour; hour++) {
+            const maxMinute = (hour === endHour) ? endMinute : 60;
+            for (let minute = (hour === startHour ? startMinute : 0); minute < maxMinute; minute += 30) {
+                if (hour === endHour && minute >= endMinute) break;
+                allTimes.push(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+            }
+        }
 
         const today = new Date().toISOString().split('T')[0];
         
@@ -104,10 +111,10 @@ export default function DashboardPage(){
             if (filteredTimes.length > 0) {
                 setSearchTime(filteredTimes[0]);
             }
-        } else {
+        } else if (searchDate) {
             // Future date - show all times
             setAvailableTimeOptions(allTimes);
-            // Set to earliest available time (08:00)
+            // Set to earliest available time
             setSearchTime(allTimes[0]);
         }
     }, [searchDate]);
@@ -115,7 +122,7 @@ export default function DashboardPage(){
     const [showMoreFilters, setShowMoreFilters] = useState<boolean>(false);
     const [roomType, setRoomType] = useState<string[]>(['Classroom', 'Lab', 'Project Room']);
     const [isPrivate, setIsPrivate] = useState<boolean>(false);
-    const [equipment, setEquipment] = useState<string[]>([]);
+    const [hasProjector, setHasProjector] = useState<boolean>(false);
     const [campus, setCampus] = useState<string>('it-campus');
     const [building, setBuilding] = useState<string>('itc');
     const [wing, setWing] = useState<string>('D-Wing');
@@ -144,12 +151,15 @@ export default function DashboardPage(){
             startTime: searchTime,
             endTime: endTime,
             wing,
-            roomType: roomType.join(','),
         });
 
-        // Only add optional params if they have values
+        // Add optional params
         if (floor) params.append('floor', floor);
+        if (roomType.length > 0) params.append('roomType', roomType.join(','));
         if (isPrivate) params.append('isPrivate', 'true');
+        if (hasProjector) params.append('hasProjector', 'true');
+        if (campus) params.append('campus', campus);
+        if (building) params.append('building', building);
 
         router.push(`/search?${params.toString()}`);
     };
@@ -323,15 +333,12 @@ export default function DashboardPage(){
                                 min={new Date().toISOString().split('T')[0]}
                                 onChange={(e) => {
                                     const selectedDate = e.target.value;
-                                    if (selectedDate) {
-                                        const date = new Date(selectedDate + 'T00:00:00');
-                                        const dayOfWeek = date.getDay();
-                                        if (dayOfWeek === 0) {
-                                            alert('The campus is closed on Sunday. Please select a different day.');
-                                            return;
-                                        }
+                                    if (selectedDate && isSunday(selectedDate)) {
+                                        setSearchDate('');
+                                        alert('The building is closed on Sunday. Please select a different day.');
+                                    } else {
+                                        setSearchDate(selectedDate);
                                     }
-                                    setSearchDate(selectedDate);
                                 }}
                                 className="flex-1 outline-none text-base py-2 px-3 rounded-lg"
                                 style={{
@@ -460,6 +467,67 @@ export default function DashboardPage(){
 
                                 <div>
                                     <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+                                        Projector Required
+                                    </label>
+                                    <button
+                                        type="button"
+                                        onClick={() => setHasProjector(!hasProjector)}
+                                        className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors ml-2"
+                                        style={{
+                                            backgroundColor: hasProjector ? 'var(--color-primary)' : '#d1d5db',
+                                        }}
+                                    >
+                                        <span
+                                            className="inline-block h-4 w-4 transform rounded-full transition-transform"
+                                            style={{
+                                                backgroundColor: 'white',
+                                                transform: hasProjector ? 'translateX(1.25rem)' : 'translateX(0.25rem)',
+                                            }}
+                                        />
+                                    </button>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+                                        Campus
+                                    </label>
+                                    <select
+                                        value={campus}
+                                        onChange={(e) => setCampus(e.target.value)}
+                                        className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2"
+                                        style={{
+                                            backgroundColor: 'var(--color-bg-muted)',
+                                            color: 'var(--color-text)',
+                                            border: '1px solid var(--color-border)'
+                                        }}
+                                    >
+                                        <option value="it-campus">IT Campus</option>
+                                        <option value="waterfront" disabled>Waterfront Campus</option>
+                                        <option value="ivany" disabled>Ivany Campus</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+                                        Building
+                                    </label>
+                                    <select
+                                        value={building}
+                                        onChange={(e) => setBuilding(e.target.value)}
+                                        className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2"
+                                        style={{
+                                            backgroundColor: 'var(--color-bg-muted)',
+                                            color: 'var(--color-text)',
+                                            border: '1px solid var(--color-border)'
+                                        }}
+                                    >
+                                        <option value="itc">IT Campus - Main Building</option>
+                                        <option value="annex" disabled>IT Campus - Annex</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
                                         Wing
                                     </label>
                                     <select
@@ -503,7 +571,8 @@ export default function DashboardPage(){
                         )}
                         <button
                             onClick={handleSearch}
-                            className="w-full py-3 rounded-lg font-semibold transition flex items-center justify-center gap-2 mt-3"
+                            disabled={!searchDate || !wing || availableTimeOptions.length === 0}
+                            className="w-full py-3 rounded-lg font-semibold transition flex items-center justify-center gap-2 mt-3 disabled:opacity-50 disabled:cursor-not-allowed"
                             style={{
                                 backgroundColor: 'var(--color-primary)',
                                 color: 'white',
