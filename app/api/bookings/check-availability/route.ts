@@ -58,11 +58,11 @@ export async function GET(request: NextRequest) {
     const endISO = endDateTime.toISOString();
 
     if (!ignoreUserConflict) {
-      const { data: overlappingUserBookings, error: userOverlapError } = await supabase
+    const { data: overlappingUserBookings, error: userOverlapError } = await supabase
         .from('bookings')
         .select('id')
         .eq('user_id', user.id)
-        .eq('status', 'active')
+      .in('status', ['active', 'checked-in'])
         .lt('start_time', endISO)
         .gt('end_time', startISO);
 
@@ -100,7 +100,7 @@ export async function GET(request: NextRequest) {
       .from('bookings')
       .select('booking_type, start_time, end_time')
       .eq('room_id', roomId)
-      .eq('status', 'active')
+      .in('status', ['active', 'checked-in'])
       .lt('start_time', endISO)
       .gt('end_time', startISO);
 

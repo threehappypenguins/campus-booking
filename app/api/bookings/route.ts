@@ -59,7 +59,7 @@ async function getMaxConcurrentBookings(
     .from('bookings')
     .select('id, booking_type, start_time, end_time')
     .eq('room_id', roomId)
-    .eq('status', 'active')
+    .in('status', ['active', 'checked-in'])
     .lt('start_time', end.toISOString())
     .gt('end_time', start.toISOString());
   
@@ -460,7 +460,7 @@ export async function POST(request: NextRequest) {
       .from('bookings')
       .select('id')
       .eq('user_id', user.id)
-      .eq('status', 'active')
+      .in('status', ['active', 'checked-in'])
       .lt('start_time', endDateTime.toISOString())
       .gt('end_time', startDateTime.toISOString());
 
