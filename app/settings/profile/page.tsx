@@ -1,14 +1,21 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { ArrowLeft, User } from "phosphor-react";
+import { useAuth } from "@/app/hooks/useAuth";
+import { supabase } from "@/lib/supabase";
 
 export default function ProfilePage() {
   const router = useRouter();
+  const { user, isLoading: isAuthLoading } = useAuth();
+  const [status, setStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isProfileLoading, setIsProfileLoading] = useState(true);
+  const [isStaff, setIsStaff] = useState(false);
   const [formData, setFormData] = useState({
-    firstName: "Alex",
-    email: "michael.chudnovsky@gmail.com",
+    fullName: "",
+    email: "",
     studentId: "W0123456",
   });
 
@@ -32,11 +39,137 @@ export default function ProfilePage() {
     });
   };
 
-  const handleSubmit = () => {
-    // Handle save logic here
-    console.log("Saving profile:", formData);
-    console.log("Password change:", passwordData);
-    router.push("/settings");
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadProfile = async () => {
+      if (!user) {
+        setIsProfileLoading(isAuthLoading);
+        return;
+      }
+
+      setIsProfileLoading(true);
+
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("full_name, email, is_staff")
+        .eq("id", user.id)
+        .single();
+
+      if (!isMounted) return;
+
+      if (error) {
+        console.error("Failed to load profile:", error);
+      }
+
+      const fullName = data?.full_name ?? user.user_metadata?.full_name ?? "";
+      const email = data?.email ?? user.email ?? "";
+      const isStaff = data?.is_staff ?? false;
+
+      setFormData({
+        fullName,
+        email,
+        studentId: "W0123456",
+      });
+      setIsStaff(isStaff);
+      setIsProfileLoading(false);
+    };
+
+    loadProfile();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user, isAuthLoading]);
+
+  const handleSubmit = async () => {
+    setStatus(null);
+    setIsSaving(true);
+
+    if (!user) {
+      setStatus({ type: "error", message: "You must be logged in to update your profile." });
+      setIsSaving(false);
+      return;
+    }
+
+    const trimmedName = formData.fullName.trim();
+    const { error: profileError } = await supabase
+      .from("profiles")
+      .update({ full_name: trimmedName })
+      .eq("id", user.id);
+
+    if (profileError) {
+      setStatus({ type: "error", message: "Unable to update profile. Please try again." });
+      setIsSaving(false);
+      return;
+    }
+
+    const { error: metadataError } = await supabase.auth.updateUser({
+      data: { full_name: trimmedName },
+    });
+
+    if (metadataError) {
+      setStatus({ type: "error", message: "Unable to update your name on the dashboard." });
+      setIsSaving(false);
+      return;
+    }
+
+    const wantsPasswordChange =
+      passwordData.currentPassword ||
+      passwordData.newPassword ||
+      passwordData.confirmPassword;
+
+    if (wantsPasswordChange) {
+      if (!passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword) {
+        setStatus({ type: "error", message: "Please fill out all password fields." });
+        setIsSaving(false);
+        return;
+      }
+
+      if (passwordData.newPassword.length < 8) {
+        setStatus({ type: "error", message: "New password must be at least 8 characters long." });
+        setIsSaving(false);
+        return;
+      }
+
+      if (passwordData.newPassword !== passwordData.confirmPassword) {
+        setStatus({ type: "error", message: "New password and confirmation do not match." });
+        setIsSaving(false);
+        return;
+      }
+
+      const loginEmail = formData.email || user.email || "";
+      if (!loginEmail) {
+        setStatus({ type: "error", message: "Missing email address for password update." });
+        setIsSaving(false);
+        return;
+      }
+
+      const { error: reauthError } = await supabase.auth.signInWithPassword({
+        email: loginEmail,
+        password: passwordData.currentPassword,
+      });
+
+      if (reauthError) {
+        setStatus({ type: "error", message: "Current password is incorrect." });
+        setIsSaving(false);
+        return;
+      }
+
+      const { error: passwordError } = await supabase.auth.updateUser({
+        password: passwordData.newPassword,
+      });
+
+      if (passwordError) {
+        setStatus({ type: "error", message: "Unable to update password. Please try again." });
+        setIsSaving(false);
+        return;
+      }
+    }
+
+    setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
+    setStatus({ type: "success", message: "Your profile has been updated." });
+    setIsSaving(false);
   };
 
   return (
@@ -67,7 +200,7 @@ export default function ProfilePage() {
       <section className="flex justify-center">
         <div className="relative">
           <div className="h-24 w-24 rounded-full bg-[#005daa] flex items-center justify-center text-white font-semibold text-3xl">
-            A
+            {isProfileLoading ? "?" : (formData.fullName || "").trim().charAt(0).toUpperCase() || "?"}
           </div>
           <button
             type="button"
@@ -100,9 +233,9 @@ export default function ProfilePage() {
 
           <div className="space-y-4">
             <FormField
-              label="First Name"
-              name="firstName"
-              value={formData.firstName}
+              label="Full Name"
+              name="fullName"
+              value={formData.fullName}
               onChange={handleChange}
               required
             />
@@ -123,6 +256,15 @@ export default function ProfilePage() {
               value={formData.studentId}
               onChange={handleChange}
               disabled
+            />
+
+            <FormField
+              label="Staff Member"
+              name="isStaff"
+              value={isStaff ? "Yes" : "No"}
+              onChange={() => {}}
+              disabled
+              helperText="Contact IT if your staff status is incorrect"
             />
           </div>
         </section>
@@ -166,22 +308,38 @@ export default function ProfilePage() {
 
         {/* Action Buttons */}
         <div className="flex flex-col sm:flex-row gap-3 pt-4">
-          
+          {status && (
+            <div
+              role="alert"
+              className="rounded-xl border px-4 py-3 text-sm"
+              style={{
+                borderColor: status.type === "success" ? "var(--color-success)" : "var(--color-error)",
+                color: status.type === "success" ? "var(--color-success)" : "var(--color-error)",
+                backgroundColor: status.type === "success" ? "rgba(34, 197, 94, 0.1)" : "rgba(239, 68, 68, 0.1)",
+              }}
+            >
+              {status.message}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={handleSubmit}
-            className="flex-1 px-6 py-3 rounded-xl text-white font-medium transition-colors"
+            disabled={isSaving || isProfileLoading}
+            className="flex-1 px-6 py-3 rounded-xl text-white font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             style={{
               backgroundColor: 'var(--color-primary)',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'var(--color-primary-dark)';
+              if (!e.currentTarget.disabled) {
+                e.currentTarget.style.backgroundColor = 'var(--color-primary-dark)';
+              }
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.backgroundColor = 'var(--color-primary)';
             }}
           >
-            Save Changes
+            {isSaving ? "Saving..." : "Save Changes"}
           </button>
         </div>
       </div>
