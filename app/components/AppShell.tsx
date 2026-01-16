@@ -1,10 +1,13 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { House, MapTrifold, CalendarCheck, Gear } from 'phosphor-react';
 import Image from 'next/image';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
+import ChatbotWidget from '@/app/components/ChatbotWidget';
+import RoomMapModal from '@/app/components/RoomMapModal';
 
 interface AppShellProps {
   user: User;
@@ -14,6 +17,8 @@ interface AppShellProps {
 export default function AppShell({ user, children }: AppShellProps) {
   const pathname = usePathname() ?? '';
   const router = useRouter();
+  const [mapRoomId, setMapRoomId] = useState<string | null>(null);
+  const [showMapModal, setShowMapModal] = useState(false);
 
   const navItems = [
     { href: '/dashboard', label: 'Home', icon: House },
@@ -26,6 +31,18 @@ export default function AppShell({ user, children }: AppShellProps) {
     await supabase.auth.signOut();
     router.push('/login');
   };
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const custom = event as CustomEvent<{ roomId?: string }>;
+      if (!custom.detail?.roomId) return;
+      setMapRoomId(custom.detail.roomId);
+      setShowMapModal(true);
+    };
+
+    window.addEventListener('spacebook:open-room-map', handler);
+    return () => window.removeEventListener('spacebook:open-room-map', handler);
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -155,6 +172,19 @@ export default function AppShell({ user, children }: AppShellProps) {
       <footer className="hidden md:block py-4 text-center text-sm bg-bg border-t border-border-mnav text-(--color-text-muted)">
         © 2026 Spacebook. All rights reserved.
       </footer>
+
+      <ChatbotWidget />
+
+      {mapRoomId && (
+        <RoomMapModal
+          isOpen={showMapModal}
+          onClose={() => {
+            setShowMapModal(false);
+            setMapRoomId(null);
+          }}
+          roomId={mapRoomId}
+        />
+      )}
     </div>
   );
 }
