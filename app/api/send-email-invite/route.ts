@@ -10,6 +10,8 @@ export interface BookingDetails {
   date: string;
   startTime: string;
   endTime: string;
+  startDateTime?: string;
+  endDateTime?: string;
   wing: string;
   floor: string | number;
   hostName?: string;
