@@ -11,7 +11,7 @@ import { getDayOfWeek } from '@/lib/availability';
 interface RoomDetails {
   id: string;
   room_number: string;
-  capacity: number | null;
+  workstations: number | null;
   category: string;
   has_projector: boolean;
   is_accessible: boolean;
@@ -24,7 +24,7 @@ interface RoomDetails {
 interface AvailabilityData {
   canBookSpace: boolean;
   canBookPrivate: boolean;
-  capacity: number;
+  workstations: number;
   availableSpaces: number;
   hasAnyBookings: boolean;
   hasClassConflict?: boolean;
@@ -71,7 +71,7 @@ function NewBookingPageContent() {
           .select(`
             id,
             room_number,
-            capacity,
+            workstations,
             category,
             has_projector,
             is_accessible,
@@ -106,7 +106,7 @@ function NewBookingPageContent() {
         setRoomDetails({
           id: roomData.id,
           room_number: roomData.room_number,
-          capacity: roomData.capacity,
+          workstations: roomData.workstations,
           category: roomData.category,
           has_projector: roomData.has_projector,
           is_accessible: roomData.is_accessible,
@@ -449,9 +449,9 @@ function NewBookingPageContent() {
                 <div className="flex items-center gap-3">
                   <Users size={24} style={{ color: 'var(--color-primary)' }} />
                   <div>
-                    <div className="text-sm text-slate-600">Capacity</div>
+                    <div className="text-sm text-slate-600">workstations</div>
                     <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
-                      {roomDetails.capacity || 'N/A'} workstations
+                      {roomDetails.workstations || 'N/A'} workstations
                     </div>
                   </div>
                 </div>
@@ -619,7 +619,7 @@ function NewBookingPageContent() {
                         {availability.canBookSpace ? 'Spaces Available' : 'No Spaces Available'}
                       </div>
                       <div className="text-sm text-slate-600">
-                        {availability.availableSpaces} of {availability.capacity} workstations available
+                        {availability.availableSpaces} of {availability.workstations} workstations available
                       </div>
                     </div>
                   </div>
