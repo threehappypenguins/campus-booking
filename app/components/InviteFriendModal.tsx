@@ -38,7 +38,6 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
       const link = createShareLink(data.token);
       await navigator.clipboard.writeText(link);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Failed to copy invite link.');
@@ -66,7 +65,6 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
 
       setSuccess(true);
       setEmail('');
-      setTimeout(() => setSuccess(false), 3000);
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Failed to send invite.');
