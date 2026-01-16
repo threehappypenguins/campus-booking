@@ -24,6 +24,8 @@ type SharedBooking = {
 type AvailabilityData = {
   availableSpaces: number;
   workstations: number;
+  hasUserConflict?: boolean;
+  userConflictMessage?: string;
 };
 
 export default function SharedBookingPage() {
@@ -112,6 +114,8 @@ export default function SharedBookingPage() {
           setAvailability({
             availableSpaces: data.data.availableSpaces ?? 0,
             workstations: data.data.workstations ?? 0,
+            hasUserConflict: data.data.hasUserConflict ?? false,
+            userConflictMessage: data.data.userConflictMessage ?? undefined,
           });
         }
       } finally {
@@ -186,6 +190,7 @@ export default function SharedBookingPage() {
   }
 
   const roomHasWorkstations = (booking.workstations ?? 0) > 0;
+  const hasUserConflict = availability?.hasUserConflict ?? false;
   const hasAvailableWorkstations =
     availability === null ? true : (availability?.availableSpaces ?? 0) > 0;
 
@@ -224,6 +229,18 @@ export default function SharedBookingPage() {
 
       {availabilityLoading ? (
         <p style={{ color: 'var(--color-text-muted)' }}>Checking availability...</p>
+      ) : hasUserConflict ? (
+        <div
+          className="p-4 rounded-lg border"
+          style={{
+            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+            borderColor: 'rgba(239, 68, 68, 0.4)',
+            color: 'var(--color-text)',
+          }}
+        >
+          {availability?.userConflictMessage ||
+            'You already have a booking during this time.'}
+        </div>
       ) : roomHasWorkstations && hasAvailableWorkstations ? (
         <button
           onClick={handleReserve}
