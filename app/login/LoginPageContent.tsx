@@ -15,9 +15,6 @@ export default function LoginPageContent() {
     const [error, setError] = useState('');
     const [returnUrl, setReturnUrl] = useState('/dashboard');
 
-    // TODO: remove this because it's for auto login from qr code for hackathon only
-    const [autoLoginTriggered, setAutoLoginTriggered] = useState(false);
-
     // Get the return URL from query params on mount
     useEffect(() => {
         const url = safeSearchParams.get('returnUrl');
@@ -29,26 +26,6 @@ export default function LoginPageContent() {
             setError('Your session expired. Please sign in again.');
         }
     }, [searchParams]);
-
-    // TODO: Remove this useEffect because it's for auto login from qr code for hackathon only
-    useEffect(() => {
-        const emailParam = safeSearchParams.get('username');
-        const passwordParam = safeSearchParams.get('password');
-
-        if (emailParam) setEmail(emailParam);
-        if (passwordParam) setPassword(passwordParam);
-    }, [safeSearchParams]);
-
-    useEffect(() => {
-        const checkSession = async () => {
-            const { data } = await supabase.auth.getSession();
-            if (data.session) {
-                router.push(returnUrl);
-            }
-        };
-
-        checkSession();
-    }, [returnUrl, router]);
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
