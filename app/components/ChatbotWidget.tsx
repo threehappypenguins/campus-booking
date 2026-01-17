@@ -353,12 +353,14 @@ export default function ChatbotWidget() {
   return (
     <div
       ref={widgetRef}
-      className="fixed z-50"
-      style={
+      className={`fixed z-50 ${
         position.x !== null && position.y !== null
-          ? { left: position.x, top: position.y }
-          : { right: isMobile ? '0.5rem' : '1.5rem', bottom: isMobile ? '5.5rem' : '1.5rem' }
-      }
+          ? ''
+          : isMobile
+            ? 'right-2 bottom-[5.5rem]'
+            : 'right-6 bottom-6'
+      }`}
+      style={position.x !== null && position.y !== null ? { left: position.x, top: position.y } : undefined}
     >
       {!isOpen && (
         <button
@@ -379,8 +381,7 @@ export default function ChatbotWidget() {
             }
             setIsOpen(true);
           }}
-          className="flex items-center justify-center w-14 h-14 rounded-full shadow-lg"
-          style={{ backgroundColor: 'var(--color-primary)', color: 'white', touchAction: 'none' }}
+          className="flex items-center justify-center w-14 h-14 rounded-full shadow-lg bg-[var(--color-primary)] text-white touch-none"
           aria-label="Open assistant"
         >
           <ChatCircleDots size={28} weight="fill" />
@@ -389,12 +390,10 @@ export default function ChatbotWidget() {
 
       {isOpen && (
         <div
-          className="w-[320px] sm:w-[360px] rounded-2xl shadow-xl border flex flex-col overflow-hidden"
-          style={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)' }}
+          className="w-[320px] sm:w-[360px] rounded-2xl shadow-xl border border-[var(--color-border)] flex flex-col overflow-hidden bg-[var(--color-surface)]"
         >
           <div
-            className="flex items-center justify-between px-4 py-3 cursor-move"
-            style={{ backgroundColor: 'var(--color-primary-dark)', color: 'white', touchAction: 'none' }}
+            className="flex items-center justify-between px-4 py-3 cursor-move bg-[var(--color-primary-dark)] text-white touch-none"
             onPointerDown={handleDragStart}
             onPointerUp={handleDragEnd}
             onPointerCancel={handleDragEnd}
@@ -425,8 +424,7 @@ export default function ChatbotWidget() {
 
           <div
             ref={scrollRef}
-            className="flex-1 overflow-y-auto px-4 py-3 space-y-3"
-            style={{ backgroundColor: 'var(--color-bg-muted)', maxHeight: '420px' }}
+            className="flex-1 overflow-y-auto px-4 py-3 space-y-3 bg-[var(--color-bg-muted)] max-h-[420px]"
           >
             {messages.map((message) => (
               <div
@@ -434,14 +432,11 @@ export default function ChatbotWidget() {
                 className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
-                  className="rounded-2xl px-3 py-2 text-sm shadow-sm max-w-[85%]"
-                  style={{
-                    backgroundColor:
-                      message.role === 'user' ? 'var(--color-primary)' : 'var(--color-surface)',
-                    color: message.role === 'user' ? 'white' : 'var(--color-text)',
-                    border:
-                      message.role === 'user' ? 'none' : '1px solid var(--color-border)',
-                  }}
+                  className={`rounded-2xl px-3 py-2 text-sm shadow-sm max-w-[85%] ${
+                    message.role === 'user'
+                      ? 'bg-[var(--color-primary)] text-white'
+                      : 'bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)]'
+                  }`}
                 >
                   <p className="whitespace-pre-line">{message.content}</p>
                   {message.suggestions && message.suggestions.length > 0 && (
@@ -449,42 +444,32 @@ export default function ChatbotWidget() {
                       {message.suggestions.map((suggestion) => (
                         <div
                           key={`${suggestion.roomNumber}-${suggestion.startTime}-${suggestion.endTime}`}
-                          className="rounded-xl border p-3"
-                          style={{ borderColor: 'var(--color-border)' }}
+                          className="rounded-xl border border-[var(--color-border)] p-3"
                         >
                           <div className="font-semibold">
                             {suggestion.roomNumber}
                             {suggestion.roomType ? ` • ${suggestion.roomType}` : ''}
                           </div>
-                          <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+                          <div className="text-xs text-[var(--color-text-muted)]">
                             {suggestion.wing ? `${suggestion.wing} • ` : ''}
                             {suggestion.date} • {formatTimeRange(suggestion.startTime, suggestion.endTime)}
                           </div>
                           {typeof suggestion.workstations === 'number' && (
-                            <div className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>
+                            <div className="text-xs mt-1 text-[var(--color-text-muted)]">
                               {suggestion.workstations} workstations
                             </div>
                           )}
                           <div className="flex gap-2 mt-3">
                             <a
                               href={suggestion.bookUrl}
-                              className="flex-1 text-center text-xs font-semibold py-2 rounded-lg"
-                              style={{
-                                backgroundColor: 'var(--color-primary)',
-                                color: 'white',
-                              }}
+                              className="flex-1 text-center text-xs font-semibold py-2 rounded-lg bg-[var(--color-primary)] text-white"
                             >
                               Book
                             </a>
                             <button
                               type="button"
                               onClick={() => openRoomMap(suggestion.roomNumber)}
-                              className="flex-1 text-center text-xs font-semibold py-2 rounded-lg border"
-                              style={{
-                                borderColor: 'var(--color-border)',
-                                color: 'var(--color-text)',
-                                backgroundColor: 'var(--color-bg)',
-                              }}
+                              className="flex-1 text-center text-xs font-semibold py-2 rounded-lg border border-[var(--color-border)] text-[var(--color-text)] bg-[var(--color-bg)]"
                             >
                               See on Map
                             </button>
@@ -497,15 +482,15 @@ export default function ChatbotWidget() {
               </div>
             ))}
             {isLoading && (
-              <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+              <div className="text-xs text-[var(--color-text-muted)]">
                 Searching for availability…
               </div>
             )}
           </div>
 
-          <div className="border-t px-3 py-2" style={{ borderColor: 'var(--color-border)' }}>
+          <div className="border-t border-[var(--color-border)] px-3 py-2">
             {error && (
-              <div className="text-xs mb-2" style={{ color: 'var(--color-error)' }}>
+              <div className="text-xs mb-2 text-[var(--color-error)]">
                 {error}
               </div>
             )}
@@ -520,26 +505,23 @@ export default function ChatbotWidget() {
                     sendMessage();
                   }
                 }}
-                className="flex-1 rounded-xl px-3 py-2 text-sm border"
-                style={{ borderColor: 'var(--color-border)' }}
+                className="flex-1 rounded-xl px-3 py-2 text-sm border border-[var(--color-border)]"
                 placeholder="Ask about rooms or workstations..."
               />
               <button
                 type="button"
                 onClick={sendMessage}
                 disabled={isLoading || !input.trim()}
-                className="rounded-full w-10 h-10 flex items-center justify-center"
-                style={{
-                  backgroundColor: input.trim() ? 'var(--color-primary)' : 'var(--color-border)',
-                  color: 'white',
-                }}
+                className={`rounded-full w-10 h-10 flex items-center justify-center text-white ${
+                  input.trim() ? 'bg-[var(--color-primary)]' : 'bg-[var(--color-border)]'
+                }`}
                 aria-label="Send message"
               >
                 <PaperPlaneRight size={18} weight="fill" />
               </button>
             </div>
             {lastUserMessage && isLoading && (
-              <div className="text-xs mt-2" style={{ color: 'var(--color-text-muted)' }}>
+              <div className="text-xs mt-2 text-[var(--color-text-muted)]">
                 Searching availability for: “{lastUserMessage.content.slice(0, 80)}”
               </div>
             )}

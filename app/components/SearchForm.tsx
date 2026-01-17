@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal } from 'phosphor-react';
 import { BUILDING_HOURS } from '@/lib/types';
 import { getDayOfWeek } from '@/lib/availability';
+import { formatLocalDate, getTodayLocalDate } from '@/lib/date';
 
 interface SearchFormProps {
   initialDate?: string;
@@ -57,7 +58,7 @@ const getNextOpenDay = (date: Date): string => {
     nextDay.setDate(nextDay.getDate() + 1);
   }
   
-  return nextDay.toISOString().split('T')[0];
+  return formatLocalDate(nextDay);
 };
 
 export default function SearchForm({
@@ -73,8 +74,7 @@ export default function SearchForm({
 }: SearchFormProps) {
   const [searchDate, setSearchDate] = useState<string>(() => {
     if (initialDate) return initialDate;
-    const today = new Date();
-    return today.toISOString().split('T')[0];
+    return getTodayLocalDate();
   });
   const [searchTime, setSearchTime] = useState<string>(() => {
     if (initialTime) return initialTime;
@@ -118,7 +118,7 @@ export default function SearchForm({
       }
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayLocalDate();
     
     if (searchDate === today) {
       // Only show times from current time onwards
@@ -181,26 +181,20 @@ export default function SearchForm({
   };
 
   return (
-    <div
-      className="p-4 rounded-xl shadow-lg"
-      style={{
-        backgroundColor: 'var(--color-surface)',
-        border: '1px solid var(--color-border)'
-      }}
-    >
+    <div className="p-4 rounded-xl shadow-lg bg-[var(--color-surface)] border border-[var(--color-border)]">
       <div className="flex items-center gap-2 mb-4">
-        <MagnifyingGlass size={20} style={{ color: 'var(--color-text-muted)' }} />
-        <h2 className="text-lg font-semibold" style={{ color: 'var(--color-text)' }}>
+        <MagnifyingGlass size={20} className="text-[var(--color-text-muted)]" />
+        <h2 className="text-lg font-semibold text-[var(--color-text)]">
           Book a Space
         </h2>
       </div>
 
       <div className="flex items-center gap-3 mb-3">
-        <CalendarBlank size={20} style={{ color: 'var(--color-text-muted)' }} />
+        <CalendarBlank size={20} className="text-[var(--color-text-muted)]" />
         <input
           type="date"
           value={searchDate}
-          min={new Date().toISOString().split('T')[0]}
+          min={getTodayLocalDate()}
           onChange={(e) => {
             const selectedDate = e.target.value;
             if (selectedDate) {
@@ -213,27 +207,17 @@ export default function SearchForm({
             }
             setSearchDate(selectedDate);
           }}
-          className="flex-1 outline-none text-base py-2 px-3 rounded-lg"
-          style={{
-            backgroundColor: 'var(--color-bg-muted)',
-            color: 'var(--color-text)',
-            border: '1px solid var(--color-border)'
-          }}
+          className="flex-1 outline-none text-base py-2 px-3 rounded-lg bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
         />
       </div>
 
       <div className="flex gap-3 mb-3">
         <div className="flex items-center gap-3 flex-1">
-          <Clock size={20} style={{ color: 'var(--color-text-muted)' }} />
+          <Clock size={20} className="text-[var(--color-text-muted)]" />
           <select
             value={searchTime}
             onChange={(e) => setSearchTime(e.target.value)}
-            className="flex-1 outline-none text-base py-2 px-3 rounded-lg"
-            style={{
-              backgroundColor: 'var(--color-bg-muted)',
-              color: 'var(--color-text)',
-              border: '1px solid var(--color-border)'
-            }}
+            className="flex-1 outline-none text-base py-2 px-3 rounded-lg bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
           >
             {availableTimeOptions.length === 0 ? (
               <option value="">No times available today</option>
@@ -255,12 +239,7 @@ export default function SearchForm({
         <select
           value={duration}
           onChange={(e) => setDuration(e.target.value)}
-          className="flex-1 outline-none text-base py-2 px-3 rounded-lg"
-          style={{
-            backgroundColor: 'var(--color-bg-muted)',
-            color: 'var(--color-text)',
-            border: '1px solid var(--color-border)'
-          }}
+          className="flex-1 outline-none text-base py-2 px-3 rounded-lg bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
         >
           <option value="0.5">30 minutes</option>
           <option value="1">1 hour</option>
@@ -273,15 +252,14 @@ export default function SearchForm({
 
       <button
         onClick={() => setShowMoreFilters(!showMoreFilters)}
-        className="flex items-center gap-2 text-sm font-semibold py-1 cursor-pointer"
-        style={{ color: 'var(--color-primary)' }}
+        className="flex items-center gap-2 text-sm font-semibold py-1 cursor-pointer text-[var(--color-primary)]"
       >
         <FadersHorizontal size={16} />{showMoreFilters ? 'Less' : 'More'} Filters
       </button>
       {showMoreFilters && (
-        <div className="mt-3 pt-3 border-t space-y-3" style={{ borderColor: 'var(--color-border)' }}>
+        <div className="mt-3 pt-3 border-t border-[var(--color-border)] space-y-3">
           <div>
-            <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+            <label className="block text-sm font-semibold mb-1 text-[var(--color-text)]">
               Room Type
             </label>
             <div className="ml-2 flex flex-wrap gap-2">
@@ -298,15 +276,11 @@ export default function SearchForm({
                         setRoomType([...roomType, typeOfRooms]);
                       }
                     }}
-                    className="px-3 py-1.5 rounded-full text-sm font-semibold transition"
-                    style={isSelected ? {
-                      backgroundColor: 'var(--color-primary)',
-                      color: 'white',
-                    } : {
-                      backgroundColor: 'var(--color-bg-muted)',
-                      color: 'var(--color-text)',
-                      border: '1px solid var(--color-border)'
-                    }}
+                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition ${
+                      isSelected
+                        ? 'bg-[var(--color-primary)] text-white'
+                        : 'bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]'
+                    }`}
                   >
                     {typeOfRooms}
                   </button>
@@ -316,40 +290,32 @@ export default function SearchForm({
           </div>
 
           <div>
-            <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+            <label className="block text-sm font-semibold mb-1 text-[var(--color-text)]">
               Private
             </label>
             <button
               type="button"
               onClick={() => setIsPrivate(!isPrivate)}
-              className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors ml-2"
-              style={{
-                backgroundColor: isPrivate ? 'var(--color-primary)' : '#d1d5db',
-              }}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ml-2 ${
+                isPrivate ? 'bg-[var(--color-primary)]' : 'bg-[#d1d5db]'
+              }`}
             >
               <span
-                className="inline-block h-4 w-4 transform rounded-full transition-transform"
-                style={{
-                  backgroundColor: 'white',
-                  transform: isPrivate ? 'translateX(1.25rem)' : 'translateX(0.25rem)',
-                }}
+                className={`inline-block h-4 w-4 transform rounded-full transition-transform bg-white ${
+                  isPrivate ? 'translate-x-5' : 'translate-x-1'
+                }`}
               />
             </button>
           </div>
 
           <div>
-            <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+            <label className="block text-sm font-semibold mb-1 text-[var(--color-text)]">
               Wing
             </label>
             <select
               value={wing}
               onChange={(e) => setWing(e.target.value)}
-              className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2"
-              style={{
-                backgroundColor: 'var(--color-bg-muted)',
-                color: 'var(--color-text)',
-                border: '1px solid var(--color-border)'
-              }}
+              className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2 bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
             >
               <option value="A-Wing" disabled>A-Wing</option>
               <option value="B-Wing" disabled>B-Wing</option>
@@ -359,18 +325,13 @@ export default function SearchForm({
           </div>
 
           <div>
-            <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+            <label className="block text-sm font-semibold mb-1 text-[var(--color-text)]">
               Floor
             </label>
             <select
               value={floor}
               onChange={(e) => setFloor(e.target.value)}
-              className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2"
-              style={{
-                backgroundColor: 'var(--color-bg-muted)',
-                color: 'var(--color-text)',
-                border: '1px solid var(--color-border)'
-              }}
+              className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2 bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
             >
               <option value="">All</option>
               <option value="1">Floor 1</option>
@@ -382,11 +343,7 @@ export default function SearchForm({
       )}
       <button
         onClick={handleSearch}
-        className="w-full py-3 rounded-lg font-semibold transition flex items-center justify-center gap-2 mt-3"
-        style={{
-          backgroundColor: 'var(--color-primary)',
-          color: 'white',
-        }}
+        className="w-full py-3 rounded-lg font-semibold transition flex items-center justify-center gap-2 mt-3 bg-[var(--color-primary)] text-white"
       >
         <MagnifyingGlass size={20} weight="bold" />
         Search Available Spaces

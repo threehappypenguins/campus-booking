@@ -179,19 +179,12 @@ export default function ProfilePage() {
         <button
           type="button"
           onClick={() => router.push("/settings")}
-          className="p-2 -ml-2 rounded-lg transition-colors"
-          style={{ color: 'var(--color-text-muted)' }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--color-bg-muted)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent';
-          }}
+          className="p-2 -ml-2 rounded-lg transition-colors text-[var(--color-text-muted)] hover:bg-[var(--color-bg-muted)]"
           aria-label="Back to settings"
         >
           <ArrowLeft size={24} />
         </button>
-        <h1 className="text-xl font-semibold" style={{ color: 'var(--color-text)' }}>
+        <h1 className="text-xl font-semibold text-[var(--color-text)]">
           Profile Information
         </h1>
       </div>
@@ -204,18 +197,7 @@ export default function ProfilePage() {
           </div>
           <button
             type="button"
-            className="absolute bottom-0 right-0 h-8 w-8 rounded-full border-2 flex items-center justify-center transition-colors"
-            style={{
-              backgroundColor: 'var(--color-bg)',
-              borderColor: 'var(--color-border)',
-              color: 'var(--color-text-muted)',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'var(--color-bg-muted)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = 'var(--color-bg)';
-            }}
+            className="absolute bottom-0 right-0 h-8 w-8 rounded-full border-2 flex items-center justify-center transition-colors bg-[var(--color-bg)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-bg-muted)]"
             aria-label="Change photo"
           >
             <User size={16} />
@@ -227,7 +209,7 @@ export default function ProfilePage() {
       <div className="space-y-6">
         {/* Personal Information */}
         <section className="space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
             Personal Information
           </h2>
 
@@ -271,7 +253,7 @@ export default function ProfilePage() {
 
         {/* Academic Information */}
         <section className="space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
             Password
           </h2>
 
@@ -311,12 +293,11 @@ export default function ProfilePage() {
           {status && (
             <div
               role="alert"
-              className="rounded-xl border px-4 py-3 text-sm"
-              style={{
-                borderColor: status.type === "success" ? "var(--color-success)" : "var(--color-error)",
-                color: status.type === "success" ? "var(--color-success)" : "var(--color-error)",
-                backgroundColor: status.type === "success" ? "rgba(34, 197, 94, 0.1)" : "rgba(239, 68, 68, 0.1)",
-              }}
+              className={`rounded-xl border px-4 py-3 text-sm ${
+                status.type === "success"
+                  ? "border-[var(--color-success)] text-[var(--color-success)] bg-[rgba(34,197,94,0.1)]"
+                  : "border-[var(--color-error)] text-[var(--color-error)] bg-[rgba(239,68,68,0.1)]"
+              }`}
             >
               {status.message}
             </div>
@@ -326,18 +307,7 @@ export default function ProfilePage() {
             type="button"
             onClick={handleSubmit}
             disabled={isSaving || isProfileLoading}
-            className="flex-1 px-6 py-3 rounded-xl text-white font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-            style={{
-              backgroundColor: 'var(--color-primary)',
-            }}
-            onMouseEnter={(e) => {
-              if (!e.currentTarget.disabled) {
-                e.currentTarget.style.backgroundColor = 'var(--color-primary-dark)';
-              }
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = 'var(--color-primary)';
-            }}
+            className="flex-1 px-6 py-3 rounded-xl text-white font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)]"
           >
             {isSaving ? "Saving..." : "Save Changes"}
           </button>
@@ -374,9 +344,9 @@ function FormField({
 }) {
   return (
     <div>
-      <label className="block text-sm font-medium mb-1" style={{ color: 'var(--color-text)' }}>
+      <label className="block text-sm font-medium mb-1 text-[var(--color-text)]">
         {label}
-        {required && <span className="ml-1" style={{ color: 'var(--color-error)' }}>*</span>}
+        {required && <span className="ml-1 text-[var(--color-error)]">*</span>}
       </label>
       <input
         type={type}
@@ -385,18 +355,12 @@ function FormField({
         onChange={onChange}
         placeholder={placeholder}
         disabled={disabled}
-        className={`w-full px-4 py-2.5 rounded-lg border focus:outline-none focus:ring-2 transition-colors
-          ${disabled ? "cursor-not-allowed opacity-50" : ""}
-        `}
-        style={{
-          backgroundColor: disabled ? 'var(--color-bg-muted)' : 'var(--color-bg-muted)',
-          borderColor: 'var(--color-border)',
-          color: disabled ? 'var(--color-text-muted)' : 'var(--color-text)',
-          '--tw-ring-color': 'var(--color-primary)',
-        } as React.CSSProperties}
+        className={`w-full px-4 py-2.5 rounded-lg border focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] transition-colors bg-[var(--color-bg-muted)] border-[var(--color-border)] ${
+          disabled ? "cursor-not-allowed opacity-50 text-[var(--color-text-muted)]" : "text-[var(--color-text)]"
+        }`}
       />
       {helperText && (
-        <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>{helperText}</p>
+        <p className="text-xs mt-1 text-[var(--color-text-muted)]">{helperText}</p>
       )}
     </div>
   );

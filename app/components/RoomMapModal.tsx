@@ -451,40 +451,33 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
       <div className="fixed inset-0 z-50 bg-black bg-opacity-50" onClick={onClose} />
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
         <div
-          className="w-full max-w-6xl h-[80vh] rounded-2xl shadow-xl flex flex-col overflow-hidden pointer-events-auto"
-          style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
+          className="w-full max-w-6xl h-[80vh] rounded-2xl shadow-xl flex flex-col overflow-hidden pointer-events-auto bg-[var(--color-surface)] border border-[var(--color-border)]"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-4 sm:px-6 py-4 border-b flex items-center justify-between" style={{ borderColor: 'var(--color-border)' }}>
+          <div className="px-4 sm:px-6 py-4 border-b border-[var(--color-border)] flex items-center justify-between">
             <div>
-              <h2 className="text-lg sm:text-xl font-bold" style={{ color: 'var(--color-text)' }}>
+              <h2 className="text-lg sm:text-xl font-bold text-[var(--color-text)]">
                 Room {roomId} Map
               </h2>
-              <div className="flex items-center gap-2 text-sm mt-1" style={{ color: 'var(--color-text-muted)' }}>
+              <div className="flex items-center gap-2 text-sm mt-1 text-[var(--color-text-muted)]">
                 <MapPin size={14} weight="fill" />
                 <span>{roomDetails.wing} • {roomDetails.floor}</span>
               </div>
             </div>
             <button
               onClick={onClose}
-              className="hover:opacity-70 transition"
-              style={{ color: 'var(--color-text-muted)' }}
+              className="hover:opacity-70 transition text-[var(--color-text-muted)]"
               aria-label="Close map modal"
             >
               <X size={24} />
             </button>
           </div>
 
-          <div className="px-4 sm:px-6 py-4 border-b" style={{ borderColor: 'var(--color-border)' }}>
+          <div className="px-4 sm:px-6 py-4 border-b border-[var(--color-border)]">
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => setShowSelector(prev => !prev)}
-                className="px-4 py-2 rounded-lg text-sm font-semibold transition"
-                style={{
-                  backgroundColor: 'var(--color-bg-muted)',
-                  color: 'var(--color-text)',
-                  border: '1px solid var(--color-border)'
-                }}
+                className="px-4 py-2 rounded-lg text-sm font-semibold transition bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
               >
                 {showSelector ? 'Hide wing & floor' : 'Choose another wing & floor'}
               </button>
@@ -494,11 +487,7 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
                     setCurrentWing(roomDetails.wing);
                     setCurrentFloor(roomDetails.floor);
                   }}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2"
-                  style={{
-                    backgroundColor: 'var(--color-primary)',
-                    color: 'white'
-                  }}
+                  className="px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 bg-[var(--color-primary)] text-white"
                 >
                   <ArrowsCounterClockwise size={16} weight="bold" />
                   Back to room map
@@ -508,12 +497,11 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
 
             {showSelector && (
               <div
-                className="mt-3 p-3 rounded-lg"
-                style={{ backgroundColor: 'var(--color-bg-muted)', border: '1px solid var(--color-border)' }}
+                className="mt-3 p-3 rounded-lg bg-[var(--color-bg-muted)] border border-[var(--color-border)]"
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="room-map-wing" className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+                    <label htmlFor="room-map-wing" className="block text-sm font-semibold mb-1 text-[var(--color-text)]">
                       Wing
                     </label>
                     <select
@@ -526,12 +514,7 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
                           setCurrentFloor('');
                         }
                       }}
-                      className="w-full px-3 py-2 rounded-lg outline-none"
-                      style={{
-                        backgroundColor: 'var(--color-bg)',
-                        color: 'var(--color-text)',
-                        border: '1px solid var(--color-border)'
-                      }}
+                      className="w-full px-3 py-2 rounded-lg outline-none bg-[var(--color-bg)] text-[var(--color-text)] border border-[var(--color-border)]"
                     >
                       {WINGS.map((wing) => (
                         <option key={wing} value={wing}>{wing}</option>
@@ -539,19 +522,14 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="room-map-floor" className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+                    <label htmlFor="room-map-floor" className="block text-sm font-semibold mb-1 text-[var(--color-text)]">
                       Floor
                     </label>
                     <select
                       id="room-map-floor"
                       value={currentFloor}
                       onChange={(e) => setCurrentFloor(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg outline-none"
-                      style={{
-                        backgroundColor: 'var(--color-bg)',
-                        color: 'var(--color-text)',
-                        border: '1px solid var(--color-border)'
-                      }}
+                      className="w-full px-3 py-2 rounded-lg outline-none bg-[var(--color-bg)] text-[var(--color-text)] border border-[var(--color-border)]"
                       disabled={currentWing !== 'D-Wing'}
                     >
                       <option value="">Select a floor</option>
@@ -565,50 +543,36 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
             )}
           </div>
 
-          <div 
-            className="flex-1 relative overflow-hidden h-full"
-            style={{ backgroundColor: 'var(--color-bg-muted)' }}
-          >
+          <div className="flex-1 relative overflow-hidden h-full bg-[var(--color-bg-muted)]">
             {!currentFloor ? (
-              <div className="flex-1 flex items-center justify-center h-full p-6" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
-                <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
+              <div className="flex-1 flex items-center justify-center h-full p-6 bg-[var(--color-bg-muted)]">
+                <p className="text-sm text-[var(--color-text-muted)]">
                   Select a wing and floor to view the map.
                 </p>
               </div>
             ) : loading ? (
-              <div className="flex-1 flex items-center justify-center h-full" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
+              <div className="flex-1 flex items-center justify-center h-full bg-[var(--color-bg-muted)]">
                 <div className="text-center">
-                  <div className="animate-spin rounded-full h-12 w-12 border-b-4 mx-auto mb-3" style={{ borderColor: 'var(--color-primary)' }} />
-                  <p className="font-medium" style={{ color: 'var(--color-text)' }}>Loading floor plan...</p>
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-4 mx-auto mb-3 border-[var(--color-primary)]" />
+                  <p className="font-medium text-[var(--color-text)]">Loading floor plan...</p>
                 </div>
               </div>
             ) : error ? (
-              <div className="flex-1 flex items-center justify-center h-full p-4" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
+              <div className="flex-1 flex items-center justify-center h-full p-4 bg-[var(--color-bg-muted)]">
                 <div 
-                  className="border-2 rounded-xl p-6 max-w-md"
-                  style={{
-                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                    borderColor: 'var(--color-error)',
-                  }}
+                  className="border-2 rounded-xl p-6 max-w-md bg-[rgba(239,68,68,0.1)] border-[var(--color-error)]"
                 >
-                  <div className="text-3xl mb-3" style={{ color: 'var(--color-error)' }}>⚠️</div>
-                  <h3 className="font-bold text-lg mb-1" style={{ color: 'var(--color-error)' }}>Error Loading Map</h3>
-                  <p className="text-sm" style={{ color: 'var(--color-error)' }}>{error}</p>
+                  <div className="text-3xl mb-3 text-[var(--color-error)]">⚠️</div>
+                  <h3 className="font-bold text-lg mb-1 text-[var(--color-error)]">Error Loading Map</h3>
+                  <p className="text-sm text-[var(--color-error)]">{error}</p>
                 </div>
               </div>
             ) : (
-              <div 
-                className="flex-1 relative overflow-hidden h-full"
-                style={{ backgroundColor: '#ffffff' }}
-              >
+              <div className="flex-1 relative overflow-hidden h-full bg-white">
                 {svgContent && (
                   <div
                     ref={containerRef}
-                    className="w-full h-full"
-                    style={{
-                      cursor: isDragging ? 'grabbing' : 'grab',
-                      touchAction: 'none'
-                    }}
+                    className={`w-full h-full touch-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
                     onMouseDown={handleMouseDown}
                     onMouseMove={handleMouseMove}
                     onMouseUp={handleMouseUp}
@@ -620,27 +584,17 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
                   >
                     <div
                       ref={svgContainerRef}
-                      className="w-full h-full flex items-center justify-center"
+                      className={`w-full h-full flex items-center justify-center ${
+                        isRoomMap ? (isMapReady ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none') : 'opacity-100 pointer-events-auto'
+                      } ${isDragging ? 'transition-none' : 'transition-transform duration-100 ease-out'}`}
                       style={{
                         transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
-                        transition: isDragging ? 'none' : 'transform 0.1s ease-out',
-                        opacity: isRoomMap ? (isMapReady ? 1 : 0) : 1,
-                        pointerEvents: isRoomMap ? (isMapReady ? 'auto' : 'none') : 'auto'
                       }}
                     >
                       <div
                         id="room-map-svg-wrapper"
                         dangerouslySetInnerHTML={svgHtml}
-                        className="room-map-svg-container"
-                        style={{
-                          maxWidth: '100%',
-                          maxHeight: '100%',
-                          width: '100%',
-                          height: '100%',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center'
-                        }}
+                        className="room-map-svg-container max-w-full max-h-full w-full h-full flex items-center justify-center"
                       />
                     </div>
                   </div>
@@ -649,32 +603,18 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
                 {svgContent && (
                   <>
                     <div 
-                      className="absolute bottom-4 right-4 flex flex-col gap-1 rounded-lg shadow-lg border overflow-hidden z-20 pointer-events-auto"
-                      style={{
-                        backgroundColor: 'var(--color-bg)',
-                        borderColor: 'var(--color-border)',
-                      }}
+                      className="absolute bottom-4 right-4 flex flex-col gap-1 rounded-lg shadow-lg border overflow-hidden z-20 pointer-events-auto bg-[var(--color-bg)] border-[var(--color-border)]"
                     >
                       <button
                         onClick={handleZoomIn}
-                        className="px-3 py-2 transition-colors border-b"
-                        style={{
-                          borderColor: 'var(--color-border)',
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.backgroundColor = 'var(--color-bg-muted)';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.backgroundColor = 'transparent';
-                        }}
+                        className="px-3 py-2 transition-colors border-b border-[var(--color-border)] hover:bg-[var(--color-bg-muted)]"
                         title="Zoom in"
                       >
                         <svg 
-                          className="w-4 h-4" 
+                          className="w-4 h-4 text-[var(--color-text)]"
                           fill="none" 
                           viewBox="0 0 24 24" 
                           stroke="currentColor"
-                          style={{ color: 'var(--color-text)' }}
                         >
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
                         </svg>
@@ -682,21 +622,14 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
 
                       <button
                         onClick={handleZoomOut}
-                        className="px-3 py-2 transition-colors"
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.backgroundColor = 'var(--color-bg-muted)';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.backgroundColor = 'transparent';
-                        }}
+                        className="px-3 py-2 transition-colors hover:bg-[var(--color-bg-muted)]"
                         title="Zoom out"
                       >
                         <svg 
-                          className="w-4 h-4" 
+                          className="w-4 h-4 text-[var(--color-text)]"
                           fill="none" 
                           viewBox="0 0 24 24" 
                           stroke="currentColor"
-                          style={{ color: 'var(--color-text)' }}
                         >
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M20 12H4" />
                         </svg>
@@ -704,15 +637,10 @@ export default function RoomMapModal({ isOpen, onClose, roomId }: RoomMapModalPr
                     </div>
 
                     <div 
-                      className="absolute top-4 right-4 px-3 py-2 rounded-lg shadow-md border z-20 pointer-events-auto"
-                      style={{
-                        backgroundColor: 'var(--color-bg)',
-                        borderColor: 'var(--color-border)',
-                      }}
+                      className="absolute top-4 right-4 px-3 py-2 rounded-lg shadow-md border z-20 pointer-events-auto bg-[var(--color-bg)] border-[var(--color-border)]"
                     >
                       <span 
-                        className="text-xs font-semibold"
-                        style={{ color: 'var(--color-text)' }}
+                        className="text-xs font-semibold text-[var(--color-text)]"
                       >
                         {Math.round(scale * 100)}%
                       </span>

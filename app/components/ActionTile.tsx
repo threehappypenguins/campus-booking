@@ -4,9 +4,8 @@ import { ReactNode } from 'react';
 
 interface ActionTileProps {
     label: string;
-    icon: ReactNode;       // anything you can render as a React child
-    bgColor: string;
-    iconColor?: string;    // optional
+    icon: ReactNode;
+    bgClassName: string;
     onClick?: () => void;
     disabled?: boolean;
 }
@@ -14,8 +13,7 @@ interface ActionTileProps {
 export function ActionTile({
     label,
     icon,
-    bgColor,
-    iconColor,
+    bgClassName,
     onClick,
     disabled = false,
 }: ActionTileProps) {
@@ -28,19 +26,15 @@ export function ActionTile({
                 disabled:opacity-50
                 disabled:cursor-not-allowed
                 disabled:pointer-events-none
+                bg-[var(--color-surface)] border border-[var(--color-border)]
             "
-            style={{
-                backgroundColor: 'var(--color-surface)',
-                border: '1px solid var(--color-border)',
-            }}
         >
             <div
-                className="w-12 h-12 rounded-full flex items-center justify-center"
-                style={{ backgroundColor: bgColor, color: iconColor }}
+                className={`w-12 h-12 rounded-full flex items-center justify-center ${bgClassName}`}
             >
                 {icon}
             </div>
-            <span className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
+            <span className="text-sm font-semibold text-[var(--color-text)]">
                 {label}
             </span>
         </button>

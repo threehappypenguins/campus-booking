@@ -36,57 +36,40 @@ export default function HelpCenterPage() {
         <button
           type="button"
           onClick={() => router.push("/settings")}
-          className="p-2 -ml-2 rounded-lg transition-colors"
-          style={{
-            color: 'var(--color-text-muted)',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--color-bg-muted)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent';
-          }}
+          className="p-2 -ml-2 rounded-lg transition-colors text-[var(--color-text-muted)] hover:bg-[var(--color-bg-muted)]"
           aria-label="Back to settings"
         >
           <ArrowLeft size={24} />
         </button>
-        <h1 className="text-xl font-semibold" style={{ color: 'var(--color-text)' }}>
+        <h1 className="text-xl font-semibold text-[var(--color-text)]">
           Help Center
         </h1>
       </div>
 
       {/* Contact Form */}
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
           Contact Support
         </h2>
 
         {submitted ? (
           <div 
             role="alert"
-            className="border rounded-xl p-6 text-center"
-            style={{
-              backgroundColor: 'rgba(34, 197, 94, 0.1)',
-              borderColor: 'var(--color-success)',
-            }}
+            className="border rounded-xl p-6 text-center bg-[rgba(34,197,94,0.1)] border-[var(--color-success)]"
           >
-            <p className="font-medium" style={{ color: 'var(--color-success)' }}>
+            <p className="font-medium text-[var(--color-success)]">
               ✓ Your message has been sent!
             </p>
-            <p className="text-sm mt-1" style={{ color: 'var(--color-text-muted)' }}>
+            <p className="text-sm mt-1 text-[var(--color-text-muted)]">
               We'll get back to you within 24 hours.
             </p>
           </div>
         ) : (
           <div 
-            className="rounded-xl border p-6 space-y-4"
-            style={{
-              backgroundColor: 'var(--color-surface)',
-              borderColor: 'var(--color-border)',
-            }}
+            className="rounded-xl border p-6 space-y-4 bg-[var(--color-surface)] border-[var(--color-border)]"
           >
             <div>
-              <label htmlFor="category" className="block text-sm font-medium mb-1" style={{ color: 'var(--color-text)' }}>
+              <label htmlFor="category" className="block text-sm font-medium mb-1 text-[var(--color-text)]">
                 Category
               </label>
               <select
@@ -94,13 +77,7 @@ export default function HelpCenterPage() {
                 name="category"
                 value={contactForm.category}
                 onChange={handleChange}
-                className="w-full px-4 py-2.5 rounded-lg border focus:outline-none focus:ring-2"
-                style={{
-                  backgroundColor: 'var(--color-bg-muted)',
-                  borderColor: 'var(--color-border)',
-                  color: 'var(--color-text)',
-                  '--tw-ring-color': 'var(--color-primary)',
-                } as React.CSSProperties}
+                className="w-full px-4 py-2.5 rounded-lg border focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] bg-[var(--color-bg-muted)] border-[var(--color-border)] text-[var(--color-text)]"
               >
                 <option value="general">General Question</option>
                 <option value="technical">Technical Issue</option>
@@ -111,8 +88,8 @@ export default function HelpCenterPage() {
             </div>
 
             <div>
-              <label htmlFor="subject" className="block text-sm font-medium mb-1" style={{ color: 'var(--color-text)' }}>
-                Subject <span style={{ color: 'var(--color-error)' }}>*</span>
+              <label htmlFor="subject" className="block text-sm font-medium mb-1 text-[var(--color-text)]">
+                Subject <span className="text-[var(--color-error)]">*</span>
               </label>
               <input
                 id="subject"
@@ -123,19 +100,13 @@ export default function HelpCenterPage() {
                 placeholder="Brief description of your issue"
                 required
                 aria-required="true"
-                className="w-full px-4 py-2.5 rounded-lg border focus:outline-none focus:ring-2"
-                style={{
-                  backgroundColor: 'var(--color-bg-muted)',
-                  borderColor: 'var(--color-border)',
-                  color: 'var(--color-text)',
-                  '--tw-ring-color': 'var(--color-primary)',
-                } as React.CSSProperties}
+                className="w-full px-4 py-2.5 rounded-lg border focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] bg-[var(--color-bg-muted)] border-[var(--color-border)] text-[var(--color-text)]"
               />
             </div>
 
             <div>
-              <label htmlFor="message" className="block text-sm font-medium mb-1" style={{ color: 'var(--color-text)' }}>
-                Message <span style={{ color: 'var(--color-error)' }}>*</span>
+              <label htmlFor="message" className="block text-sm font-medium mb-1 text-[var(--color-text)]">
+                Message <span className="text-[var(--color-error)]">*</span>
               </label>
               <textarea
                 id="message"
@@ -147,16 +118,10 @@ export default function HelpCenterPage() {
                 required
                 aria-required="true"
                 aria-describedby={contactForm.category === "bug" || contactForm.category === "technical" ? "message-help" : undefined}
-                className="w-full px-4 py-2.5 rounded-lg border focus:outline-none focus:ring-2 resize-none"
-                style={{
-                  backgroundColor: 'var(--color-bg-muted)',
-                  borderColor: 'var(--color-border)',
-                  color: 'var(--color-text)',
-                  '--tw-ring-color': 'var(--color-primary)',
-                } as React.CSSProperties}
+                className="w-full px-4 py-2.5 rounded-lg border focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] resize-none bg-[var(--color-bg-muted)] border-[var(--color-border)] text-[var(--color-text)]"
               />
               {(contactForm.category === "bug" || contactForm.category === "technical") && (
-                <p id="message-help" className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>
+                <p id="message-help" className="text-xs mt-1 text-[var(--color-text-muted)]">
                   {contactForm.category === "bug" && "When reporting a bug, please include steps to reproduce the issue."}
                   {contactForm.category === "technical" && "Please include any error messages you've seen."}
                 </p>
@@ -167,19 +132,7 @@ export default function HelpCenterPage() {
               type="button"
               onClick={handleSubmit}
               disabled={!contactForm.subject || !contactForm.message}
-              className="w-full px-6 py-3 rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{
-                backgroundColor: 'var(--color-primary)',
-                color: 'white',
-              }}
-              onMouseEnter={(e) => {
-                if (!e.currentTarget.disabled) {
-                  e.currentTarget.style.backgroundColor = 'var(--color-primary-dark)';
-                }
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'var(--color-primary)';
-              }}
+              className="w-full px-6 py-3 rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-dark)]"
             >
               Send Message
             </button>
@@ -189,17 +142,12 @@ export default function HelpCenterPage() {
 
       {/* FAQ Section */}
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
           Frequently Asked Questions
         </h2>
 
         <div 
-          className="rounded-xl border divide-y"
-          style={{
-            backgroundColor: 'var(--color-surface)',
-            borderColor: 'var(--color-border)',
-            '--tw-divide-opacity': '1',
-          } as React.CSSProperties & Record<string, string>}
+          className="rounded-xl border divide-y bg-[var(--color-surface)] border-[var(--color-border)] divide-[var(--color-border)]"
         >
           <FAQItem
             question="How do I reset my password?"
@@ -234,16 +182,12 @@ export default function HelpCenterPage() {
 
       {/* Quick Links */}
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
           Quick Links
         </h2>
 
         <div 
-          className="rounded-xl border divide-y"
-          style={{
-            backgroundColor: 'var(--color-surface)',
-            borderColor: 'var(--color-border)',
-          }}
+          className="rounded-xl border divide-y bg-[var(--color-surface)] border-[var(--color-border)] divide-[var(--color-border)]"
         >
           <QuickLink
             label="NSCC Student Services"
@@ -278,29 +222,20 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
         onClick={() => setIsOpen(!isOpen)}
         aria-expanded={isOpen}
         aria-controls={contentId}
-        className="w-full flex items-center justify-between px-4 py-4 transition-colors text-left"
-        style={{
-          borderColor: 'var(--color-border)',
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.backgroundColor = 'var(--color-bg-muted)';
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.backgroundColor = 'transparent';
-        }}
+        className="w-full flex items-center justify-between px-4 py-4 transition-colors text-left hover:bg-[var(--color-bg-muted)]"
       >
-        <span className="text-sm font-medium pr-4" style={{ color: 'var(--color-text)' }}>
+        <span className="text-sm font-medium pr-4 text-[var(--color-text)]">
           {question}
         </span>
         {isOpen ? (
-          <CaretUp size={20} className="flex-shrink-0" aria-hidden="true" style={{ color: 'var(--color-text-muted)' }} />
+          <CaretUp size={20} className="flex-shrink-0 text-[var(--color-text-muted)]" aria-hidden="true" />
         ) : (
-          <CaretDown size={20} className="flex-shrink-0" aria-hidden="true" style={{ color: 'var(--color-text-muted)' }} />
+          <CaretDown size={20} className="flex-shrink-0 text-[var(--color-text-muted)]" aria-hidden="true" />
         )}
       </button>
       {isOpen && (
         <div id={contentId} className="px-4 pb-4 pt-0">
-          <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-muted)' }}>{answer}</p>
+          <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">{answer}</p>
         </div>
       )}
     </div>
@@ -317,16 +252,10 @@ function QuickLink({ label, url }: { label: string; url: string }) {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="flex items-center justify-between px-4 py-3 transition-colors"
-      onMouseEnter={(e) => {
-        e.currentTarget.style.backgroundColor = 'var(--color-bg-muted)';
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.backgroundColor = 'transparent';
-      }}
+      className="flex items-center justify-between px-4 py-3 transition-colors hover:bg-[var(--color-bg-muted)]"
     >
-      <span className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>{label}</span>
-      <span style={{ color: 'var(--color-text-muted)' }}>↗</span>
+      <span className="text-sm font-medium text-[var(--color-text)]">{label}</span>
+      <span className="text-[var(--color-text-muted)]">↗</span>
     </a>
   );
 }

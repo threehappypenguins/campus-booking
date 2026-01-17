@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { MagnifyingGlass, CalendarBlank, Clock, FadersHorizontal, MapPin, Users, Desktop, ArrowLeft, MapTrifold, ProjectorScreen, Wheelchair } from 'phosphor-react';
 import { BUILDING_HOURS } from '@/lib/types';
 import { getDayOfWeek } from '@/lib/availability';
+import { formatLocalDate, getTodayLocalDate } from '@/lib/date';
 import RoomMapModal from '@/app/components/RoomMapModal';
 import { fetchWithAuth } from '@/lib/api';
 
@@ -52,7 +53,7 @@ const getNextOpenDay = (date: Date): string => {
         nextDay.setDate(nextDay.getDate() + 1);
     }
     
-    return nextDay.toISOString().split('T')[0];
+    return formatLocalDate(nextDay);
 };
 
 // Helper function to check if a date is in the past
@@ -69,7 +70,7 @@ const isPastDate = (dateStr: string): boolean => {
 
 // Helper function to check if time is in the past for today
 const isPastTime = (dateStr: string, timeStr: string): boolean => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayLocalDate();
     
     if (dateStr !== today) {
         return false; // Future dates are never in the past
@@ -130,7 +131,7 @@ export default function SearchPage() {
     };
 
     // Get today's date in YYYY-MM-DD format
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayLocalDate();
 
     // Check if a date is Sunday (0 = Sunday)
     const isSunday = (dateStr: string): boolean => {
@@ -221,7 +222,7 @@ export default function SearchPage() {
             }
         }
 
-        const today = new Date().toISOString().split('T')[0];
+        const today = getTodayLocalDate();
         
         if (searchDate === today) {
             // Only show times from current time onwards
@@ -359,9 +360,9 @@ export default function SearchPage() {
     };
 
     return (
-        <div style={{ backgroundColor: 'var(--color-bg-muted)', minHeight: '100vh' }}>
+        <div className="bg-[var(--color-bg-muted)] min-h-screen">
             {/* Header Section with Blue Background */}
-            <div className="p-6 md:px-8 lg:px-20 xl:px-32" style={{ backgroundColor: 'var(--color-primary-dark)' }}>
+            <div className="p-6 md:px-8 lg:px-20 xl:px-32 bg-[var(--color-primary-dark)]">
                 <div className="mx-auto max-w-6xl">
                     <button
                         onClick={() => router.push('/dashboard')}
@@ -378,39 +379,25 @@ export default function SearchPage() {
 
                     {/* Search Card */}
                     <div
-                        className="mt-6 p-4 rounded-xl shadow-lg "
-                        style={{
-                            backgroundColor: 'var(--color-surface)',
-                            border: '1px solid var(--color-border)'
-                        }}
+                        className="mt-6 p-4 rounded-xl shadow-lg bg-[var(--color-surface)] border border-[var(--color-border)]"
                     >
                         {/* Mobile: Buttons above "Book a Space" */}
                         <div className="sm:hidden mb-3">
-                            <div style={{ width: '66.666667%', marginLeft: '33.333333%' }}>
-                                <p className="text-xs font-semibold mb-2 text-right" style={{ color: 'var(--color-text-muted)' }}>
+                            <div className="w-2/3 ml-[33.333333%]">
+                                <p className="text-xs font-semibold mb-2 text-right text-[var(--color-text-muted)]">
                                     Search by:
                                 </p>
                                 <div className="flex items-center gap-2">
                                 <button
                                     onClick={() => router.push('/map')}
-                                    className="flex-1 px-3 py-2 rounded-lg font-bold text-xs transition flex items-center justify-center gap-1.5 hover:opacity-90 active:scale-95"
-                                    style={{
-                                        backgroundColor: 'var(--color-bg-muted)',
-                                        color: 'var(--color-text)',
-                                        border: '2px solid var(--color-primary)'
-                                    }}
+                                    className="flex-1 px-3 py-2 rounded-lg font-bold text-xs transition flex items-center justify-center gap-1.5 hover:opacity-90 active:scale-95 bg-[var(--color-bg-muted)] text-[var(--color-text)] border-2 border-[var(--color-primary)]"
                                 >
                                     <MapTrifold size={16} weight="regular" />
                                     <span>Map</span>
                                 </button>
                                 <button
                                     onClick={() => router.push('/schedule')}
-                                    className="flex-1 px-3 py-2 rounded-lg font-bold text-xs transition flex items-center justify-center gap-1.5 hover:opacity-90 active:scale-95"
-                                    style={{
-                                        backgroundColor: 'var(--color-bg-muted)',
-                                        color: 'var(--color-text)',
-                                        border: '2px solid var(--color-primary)'
-                                    }}
+                                    className="flex-1 px-3 py-2 rounded-lg font-bold text-xs transition flex items-center justify-center gap-1.5 hover:opacity-90 active:scale-95 bg-[var(--color-bg-muted)] text-[var(--color-text)] border-2 border-[var(--color-primary)]"
                                 >
                                     <CalendarBlank size={16} weight="regular" />
                                     <span>Schedule</span>
@@ -421,8 +408,8 @@ export default function SearchPage() {
 
                         <div className="flex flex-row items-center justify-between gap-3 mb-4">
                             <div className="flex items-center gap-2 flex-shrink-0">
-                                <MagnifyingGlass size={20} style={{ color: 'var(--color-text-muted)' }} />
-                                <h2 className="text-lg font-semibold whitespace-nowrap" style={{ color: 'var(--color-text)' }}>
+                                <MagnifyingGlass size={20} className="text-[var(--color-text-muted)]" />
+                                <h2 className="text-lg font-semibold whitespace-nowrap text-[var(--color-text)]">
                                     Book a Space
                                 </h2>
                             </div>
@@ -430,24 +417,14 @@ export default function SearchPage() {
                             <div className="hidden sm:flex items-center gap-2 flex-shrink-0">
                                 <button
                                     onClick={() => router.push('/map')}
-                                    className="px-5 py-2.5 rounded-lg font-bold text-base transition flex items-center gap-2 hover:opacity-90 active:scale-95 whitespace-nowrap"
-                                    style={{
-                                        backgroundColor: 'var(--color-bg-muted)',
-                                        color: 'var(--color-text)',
-                                        border: '2px solid var(--color-primary)'
-                                    }}
+                                    className="px-5 py-2.5 rounded-lg font-bold text-base transition flex items-center gap-2 hover:opacity-90 active:scale-95 whitespace-nowrap bg-[var(--color-bg-muted)] text-[var(--color-text)] border-2 border-[var(--color-primary)]"
                                 >
                                     <MapTrifold size={20} weight="regular" />
                                     <span>Search on Map</span>
                                 </button>
                                 <button
                                     onClick={() => router.push('/schedule')}
-                                    className="px-5 py-2.5 rounded-lg font-bold text-base transition flex items-center gap-2 hover:opacity-90 active:scale-95 whitespace-nowrap"
-                                    style={{
-                                        backgroundColor: 'var(--color-bg-muted)',
-                                        color: 'var(--color-text)',
-                                        border: '2px solid var(--color-primary)'
-                                    }}
+                                    className="px-5 py-2.5 rounded-lg font-bold text-base transition flex items-center gap-2 hover:opacity-90 active:scale-95 whitespace-nowrap bg-[var(--color-bg-muted)] text-[var(--color-text)] border-2 border-[var(--color-primary)]"
                                 >
                                     <CalendarBlank size={20} weight="regular" />
                                     <span>Search by Schedule</span>
@@ -456,7 +433,7 @@ export default function SearchPage() {
                         </div>
 
                         <div className="flex items-center gap-3 mb-3">
-                            <CalendarBlank size={20} style={{ color: 'var(--color-text-muted)' }} />
+                            <CalendarBlank size={20} className="text-[var(--color-text-muted)]" />
                             <input
                                 type="date"
                                 value={searchDate}
@@ -471,27 +448,17 @@ export default function SearchPage() {
                                         setError(null);
                                     }
                                 }}
-                                className="flex-1 outline-none text-base py-2 px-3 rounded-lg"
-                                style={{
-                                    backgroundColor: 'var(--color-bg-muted)',
-                                    color: 'var(--color-text)',
-                                    border: '1px solid var(--color-border)'
-                                }}
+                                className="flex-1 outline-none text-base py-2 px-3 rounded-lg bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
                             />
                         </div>
 
                         <div className="flex gap-3 mb-3">
                             <div className="flex items-center gap-3 flex-1">
-                                <Clock size={20} style={{ color: 'var(--color-text-muted)' }} />
+                                <Clock size={20} className="text-[var(--color-text-muted)]" />
                                 <select
                                     value={searchTime}
                                     onChange={(e) => setSearchTime(e.target.value)}
-                                    className="flex-1 outline-none text-base py-2 px-3 rounded-lg"
-                                    style={{
-                                        backgroundColor: 'var(--color-bg-muted)',
-                                        color: 'var(--color-text)',
-                                        border: '1px solid var(--color-border)'
-                                    }}
+                                    className="flex-1 outline-none text-base py-2 px-3 rounded-lg bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
                                 >
                                     {availableTimeOptions.length === 0 ? (
                                         <option value="">No times available</option>
@@ -513,12 +480,7 @@ export default function SearchPage() {
                             <select
                                 value={duration}
                                 onChange={(e) => setDuration(e.target.value)}
-                                className="flex-1 outline-none text-base py-2 px-3 rounded-lg"
-                                style={{
-                                    backgroundColor: 'var(--color-bg-muted)',
-                                    color: 'var(--color-text)',
-                                    border: '1px solid var(--color-border)'
-                                }}
+                                className="flex-1 outline-none text-base py-2 px-3 rounded-lg bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
                             >
                                 <option value="0.5">30 minutes</option>
                                 <option value="1">1 hour</option>
@@ -531,15 +493,14 @@ export default function SearchPage() {
 
                         <button
                             onClick={() => setShowMoreFilters(!showMoreFilters)}
-                            className="flex items-center gap-2 text-sm font-semibold py-1 cursor-pointer"
-                            style={{ color: 'var(--color-primary)' }}
+                            className="flex items-center gap-2 text-sm font-semibold py-1 cursor-pointer text-[var(--color-primary)]"
                         >
                             <FadersHorizontal size={16} />{showMoreFilters ? 'Less' : 'More'} Filters
                         </button>
                         {showMoreFilters && (
-                            <div className="mt-3 pt-3 border-t space-y-3" style={{ borderColor: 'var(--color-border)' }}>
+                            <div className="mt-3 pt-3 border-t border-[var(--color-border)] space-y-3">
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+                                    <label className="block text-sm font-semibold mb-1 text-[var(--color-text)]">
                                         Room Type
                                     </label>
                                     <div className="ml-2 flex flex-wrap gap-2">
@@ -556,15 +517,11 @@ export default function SearchPage() {
                                                             setRoomType([...roomType, typeOfRooms]);
                                                         }
                                                     }}
-                                                    className="px-3 py-1.5 rounded-full text-sm font-semibold transition"
-                                                    style={isSelected ? {
-                                                        backgroundColor: 'var(--color-primary)',
-                                                        color: 'white',
-                                                    } : {
-                                                        backgroundColor: 'var(--color-bg-muted)',
-                                                        color: 'var(--color-text)',
-                                                        border: '1px solid var(--color-border)'
-                                                    }}
+                                                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition ${
+                                                        isSelected
+                                                            ? 'bg-[var(--color-primary)] text-white'
+                                                            : 'bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]'
+                                                    }`}
                                                 >
                                                     {typeOfRooms}
                                                 </button>
@@ -575,62 +532,51 @@ export default function SearchPage() {
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+                                    <label className="block text-sm font-semibold mb-1 text-[var(--color-text)]">
                                         Private
                                     </label>
                                     <button
                                         type="button"
                                         onClick={() => setIsPrivate(!isPrivate)}
-                                        className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors ml-2"
-                                        style={{
-                                            backgroundColor: isPrivate ? 'var(--color-primary)' : '#d1d5db',
-                                        }}
+                                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ml-2 ${
+                                            isPrivate ? 'bg-[var(--color-primary)]' : 'bg-[#d1d5db]'
+                                        }`}
                                     >
                                         <span
-                                            className="inline-block h-4 w-4 transform rounded-full transition-transform"
-                                            style={{
-                                                backgroundColor: 'white',
-                                                transform: isPrivate ? 'translateX(1.25rem)' : 'translateX(0.25rem)',
-                                            }}
+                                            className={`inline-block h-4 w-4 transform rounded-full transition-transform bg-white ${
+                                                isPrivate ? 'translate-x-5' : 'translate-x-1'
+                                            }`}
                                         />
                                     </button>
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+                                    <label className="block text-sm font-semibold mb-1 text-[var(--color-text)]">
                                         Projector Required
                                     </label>
                                     <button
                                         type="button"
                                         onClick={() => setHasProjector(!hasProjector)}
-                                        className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors ml-2"
-                                        style={{
-                                            backgroundColor: hasProjector ? 'var(--color-primary)' : '#d1d5db',
-                                        }}
+                                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ml-2 ${
+                                            hasProjector ? 'bg-[var(--color-primary)]' : 'bg-[#d1d5db]'
+                                        }`}
                                     >
                                         <span
-                                            className="inline-block h-4 w-4 transform rounded-full transition-transform"
-                                            style={{
-                                                backgroundColor: 'white',
-                                                transform: hasProjector ? 'translateX(1.25rem)' : 'translateX(0.25rem)',
-                                            }}
+                                            className={`inline-block h-4 w-4 transform rounded-full transition-transform bg-white ${
+                                                hasProjector ? 'translate-x-5' : 'translate-x-1'
+                                            }`}
                                         />
                                     </button>
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+                                    <label className="block text-sm font-semibold mb-1 text-[var(--color-text)]">
                                         Campus
                                     </label>
                                     <select
                                         value={campus}
                                         onChange={(e) => setCampus(e.target.value)}
-                                        className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2"
-                                        style={{
-                                            backgroundColor: 'var(--color-bg-muted)',
-                                            color: 'var(--color-text)',
-                                            border: '1px solid var(--color-border)'
-                                        }}
+                                        className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2 bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
                                     >
                                         <option value="it-campus">IT Campus</option>
                                         <option value="waterfront" disabled>Waterfront Campus</option>
@@ -639,18 +585,13 @@ export default function SearchPage() {
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+                                    <label className="block text-sm font-semibold mb-1 text-[var(--color-text)]">
                                         Building
                                     </label>
                                     <select
                                         value={building}
                                         onChange={(e) => setBuilding(e.target.value)}
-                                        className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2"
-                                        style={{
-                                            backgroundColor: 'var(--color-bg-muted)',
-                                            color: 'var(--color-text)',
-                                            border: '1px solid var(--color-border)'
-                                        }}
+                                        className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2 bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
                                     >
                                         <option value="itc">IT Campus - Main Building</option>
                                         <option value="annex" disabled>IT Campus - Annex</option>
@@ -658,18 +599,13 @@ export default function SearchPage() {
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+                                    <label className="block text-sm font-semibold mb-1 text-[var(--color-text)]">
                                         Wing
                                     </label>
                                     <select
                                         value={wing}
                                         onChange={(e) => setWing(e.target.value)}
-                                        className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2"
-                                        style={{
-                                            backgroundColor: 'var(--color-bg-muted)',
-                                            color: 'var(--color-text)',
-                                            border: '1px solid var(--color-border)'
-                                        }}
+                                        className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2 bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
                                     >
                                         <option value="A-Wing" disabled>A-Wing</option>
                                         <option value="B-Wing" disabled>B-Wing</option>
@@ -679,18 +615,13 @@ export default function SearchPage() {
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+                                    <label className="block text-sm font-semibold mb-1 text-[var(--color-text)]">
                                         Floor
                                     </label>
                                     <select
                                         value={floor}
                                         onChange={(e) => setFloor(e.target.value)}
-                                        className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2"
-                                        style={{
-                                            backgroundColor: 'var(--color-bg-muted)',
-                                            color: 'var(--color-text)',
-                                            border: '1px solid var(--color-border)'
-                                        }}
+                                        className="w-full outline-none text-base py-2 px-3 rounded-lg ml-2 bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
                                     >
                                         <option value="">All</option>
                                         <option value="1">Floor 1</option>
@@ -703,11 +634,7 @@ export default function SearchPage() {
                         <button
                             onClick={handleSearch}
                             disabled={loading || !searchDate || !wing || availableTimeOptions.length === 0}
-                            className="w-full py-3 rounded-lg font-semibold transition flex items-center justify-center gap-2 mt-3 disabled:opacity-50 disabled:cursor-not-allowed"
-                            style={{
-                                backgroundColor: 'var(--color-primary)',
-                                color: 'white',
-                            }}
+                            className="w-full py-3 rounded-lg font-semibold transition flex items-center justify-center gap-2 mt-3 disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--color-primary)] text-white"
                         >
                             <MagnifyingGlass size={20} weight="bold" />
                             {loading ? 'Searching...' : 'Search Available Spaces'}
@@ -721,12 +648,7 @@ export default function SearchPage() {
                 <div className="p-4 md:px-8 lg:px-20 xl:px-32">
                     <div className="mx-auto max-w-6xl">
                         <div
-                            className="p-4 rounded-lg mt-4 border"
-                            style={{
-                                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                                borderColor: 'var(--color-error)',
-                                color: 'var(--color-error)',
-                            }}
+                            className="p-4 rounded-lg mt-4 border bg-[rgba(239,68,68,0.1)] border-[var(--color-error)] text-[var(--color-error)]"
                         >
                             {error}
                         </div>
@@ -740,30 +662,25 @@ export default function SearchPage() {
                     {loading ? (
                         <div className="text-center py-12">
                             <div
-                                className="inline-block animate-spin rounded-full h-12 w-12 border-b-2"
-                                style={{ borderColor: 'var(--color-primary)' }}
+                                className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-[var(--color-primary)]"
                             ></div>
-                            <p className="mt-4" style={{ color: 'var(--color-text-muted)' }}>
+                            <p className="mt-4 text-[var(--color-text-muted)]">
                                 Searching for available rooms...
                             </p>
                         </div>
                     ) : results.length === 0 && !error ? (
                         <div
-                            className="text-center py-12 p-6 rounded-xl"
-                            style={{
-                                backgroundColor: 'var(--color-surface)',
-                                border: '1px solid var(--color-border)',
-                            }}
+                            className="text-center py-12 p-6 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]"
                         >
-                            <Desktop size={48} style={{ color: 'var(--color-text-muted)', margin: '0 auto 1rem' }} />
-                            <h3 className="text-xl font-bold mb-2" style={{ color: 'var(--color-text)' }}>
+                            <Desktop size={48} className="text-[var(--color-text-muted)] mx-auto mb-4" />
+                            <h3 className="text-xl font-bold mb-2 text-[var(--color-text)]">
                                 No rooms available
                             </h3>
-                            <p style={{ color: 'var(--color-text-muted)' }}>Try adjusting your search filters or selecting a different time.</p>
+                            <p className="text-[var(--color-text-muted)]">Try adjusting your search filters or selecting a different time.</p>
                         </div>
                     ) : results.length > 0 ? (
                         <div>
-                            <h2 className="text-2xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>
+                            <h2 className="text-2xl font-bold mb-4 text-[var(--color-text)]">
                                 Available Rooms
                             </h2>
 
@@ -771,24 +688,22 @@ export default function SearchPage() {
                             <div className="flex flex-wrap gap-2 mb-6">
                                 <button
                                     onClick={() => setActiveTab('all')}
-                                    className="px-4 py-2 rounded-lg font-semibold transition whitespace-nowrap"
-                                    style={
+                                    className={`px-4 py-2 rounded-lg font-semibold transition whitespace-nowrap ${
                                         activeTab === 'all'
-                                            ? { backgroundColor: 'var(--color-primary)', color: 'white' }
-                                            : { backgroundColor: 'transparent', color: 'var(--color-text)' }
-                                    }
+                                            ? 'bg-[var(--color-primary)] text-white'
+                                            : 'bg-transparent text-[var(--color-text)]'
+                                    }`}
                                 >
                                     All ({totalResults})
                                 </button>
                                 {results.filter(r => r.room_type === 'Classroom').length > 0 && (
                                     <button
                                         onClick={() => setActiveTab('Classroom')}
-                                        className="px-4 py-2 rounded-lg font-semibold transition whitespace-nowrap"
-                                        style={
+                                        className={`px-4 py-2 rounded-lg font-semibold transition whitespace-nowrap ${
                                             activeTab === 'Classroom'
-                                                ? { backgroundColor: 'var(--color-primary)', color: 'white' }
-                                                : { backgroundColor: 'transparent', color: 'var(--color-text)' }
-                                        }
+                                                ? 'bg-[var(--color-primary)] text-white'
+                                                : 'bg-transparent text-[var(--color-text)]'
+                                        }`}
                                     >
                                         Classrooms ({results.filter(r => r.room_type === 'Classroom').length})
                                     </button>
@@ -796,12 +711,11 @@ export default function SearchPage() {
                                 {results.filter(r => r.room_type === 'Lab').length > 0 && (
                                     <button
                                         onClick={() => setActiveTab('Lab')}
-                                        className="px-4 py-2 rounded-lg font-semibold transition whitespace-nowrap"
-                                        style={
+                                        className={`px-4 py-2 rounded-lg font-semibold transition whitespace-nowrap ${
                                             activeTab === 'Lab'
-                                                ? { backgroundColor: 'var(--color-primary)', color: 'white' }
-                                                : { backgroundColor: 'transparent', color: 'var(--color-text)' }
-                                        }
+                                                ? 'bg-[var(--color-primary)] text-white'
+                                                : 'bg-transparent text-[var(--color-text)]'
+                                        }`}
                                     >
                                         Labs ({results.filter(r => r.room_type === 'Lab').length})
                                     </button>
@@ -809,12 +723,11 @@ export default function SearchPage() {
                                 {results.filter(r => r.room_type === 'Project Room').length > 0 && (
                                     <button
                                         onClick={() => setActiveTab('Project Room')}
-                                        className="px-4 py-2 rounded-lg font-semibold transition whitespace-nowrap"
-                                        style={
+                                        className={`px-4 py-2 rounded-lg font-semibold transition whitespace-nowrap ${
                                             activeTab === 'Project Room'
-                                                ? { backgroundColor: 'var(--color-primary)', color: 'white' }
-                                                : { backgroundColor: 'transparent', color: 'var(--color-text)' }
-                                        }
+                                                ? 'bg-[var(--color-primary)] text-white'
+                                                : 'bg-transparent text-[var(--color-text)]'
+                                        }`}
                                     >
                                         Project Rooms ({results.filter(r => r.room_type === 'Project Room').length})
                                     </button>
@@ -832,34 +745,26 @@ export default function SearchPage() {
                                         {filteredResults.map((room) => (
                                             <div
                                                 key={room.id}
-                                                className="p-6 rounded-xl shadow-md"
-                                                style={{
-                                                    backgroundColor: 'var(--color-surface)',
-                                                    border: '1px solid var(--color-border)',
-                                                }}
+                                                className="p-6 rounded-xl shadow-md bg-[var(--color-surface)] border border-[var(--color-border)]"
                                             >
                                                 {/* Room Header */}
                                                 <div className="flex items-start justify-between mb-3">
-                                                    <h3 className="text-xl font-bold" style={{ color: 'var(--color-primary)' }}>
+                                                    <h3 className="text-xl font-bold text-[var(--color-primary)]">
                                                         {room.room_number}
                                                     </h3>
                                                     <span
-                                                        className="px-3 py-1 rounded-full text-xs font-semibold"
-                                                        style={{
-                                                            backgroundColor: room.is_private 
-                                                                ? 'rgba(0, 166, 214, 0.1)' 
-                                                                : 'rgba(230, 161, 0, 0.1)',
-                                                            color: room.is_private 
-                                                                ? 'var(--color-accent)' 
-                                                                : 'var(--color-warning)',
-                                                        }}
+                                                        className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                                                            room.is_private
+                                                                ? 'bg-[rgba(0,166,214,0.1)] text-[var(--color-accent)]'
+                                                                : 'bg-[rgba(230,161,0,0.1)] text-[var(--color-warning)]'
+                                                        }`}
                                                     >
                                                         {room.room_type}
                                                     </span>
                                                 </div>
 
                                                 {/* Location */}
-                                                <div className="flex items-center gap-1 text-sm mb-4" style={{ color: 'var(--color-text-muted)' }}>
+                                                <div className="flex items-center gap-1 text-sm mb-4 text-[var(--color-text-muted)]">
                                                     <MapPin size={14} weight="fill" />
                                                     <span>
                                                         {room.wing} • Floor {room.floor}
@@ -870,11 +775,7 @@ export default function SearchPage() {
                                                 <div className="flex flex-wrap gap-2 mb-4 min-h-[3.5rem]">
                                                     {room.workstations !== null && (
                                                         <div
-                                                            className="flex items-center gap-1 px-3 py-1 rounded-full text-sm"
-                                                            style={{
-                                                                backgroundColor: 'var(--color-bg-muted)',
-                                                                color: 'var(--color-text)',
-                                                            }}
+                                                            className="flex items-center gap-1 px-3 py-1 rounded-full text-sm bg-[var(--color-bg-muted)] text-[var(--color-text)]"
                                                         >
                                                             <Users size={16} weight="duotone" />
                                                             <span>{room.workstations} workstations</span>
@@ -882,11 +783,7 @@ export default function SearchPage() {
                                                     )}
                                                     {room.isAccessible && (
                                                         <div
-                                                            className="flex items-center gap-1 px-3 py-1 rounded-full text-sm"
-                                                            style={{
-                                                                backgroundColor: 'var(--color-bg-muted)',
-                                                                color: 'var(--color-text)',
-                                                            }}
+                                                            className="flex items-center gap-1 px-3 py-1 rounded-full text-sm bg-[var(--color-bg-muted)] text-[var(--color-text)]"
                                                         >
                                                             <Wheelchair size={16} weight="duotone" />
                                                             <span>Accessible</span>
@@ -894,11 +791,7 @@ export default function SearchPage() {
                                                     )}
                                                     {room.hasProjector && (
                                                         <div
-                                                            className="flex items-center gap-1 px-3 py-1 rounded-full text-sm"
-                                                            style={{
-                                                                backgroundColor: 'var(--color-bg-muted)',
-                                                                color: 'var(--color-text)',
-                                                            }}
+                                                            className="flex items-center gap-1 px-3 py-1 rounded-full text-sm bg-[var(--color-bg-muted)] text-[var(--color-text)]"
                                                         >
                                                             <ProjectorScreen size={16} weight="duotone" />
                                                             <span>Projector</span>
@@ -907,12 +800,12 @@ export default function SearchPage() {
                                                 </div>
 
                                                 {/* Room Details */}
-                                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }} className="mb-4">
+                                                <div className="mb-4 grid grid-cols-2 gap-2">
                                                     <div>
-                                                        <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                                                        <div className="text-xs font-semibold mb-0.5 text-[var(--color-text-muted)]">
                                                             Available Seats
                                                         </div>
-                                                        <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
+                                                        <div className="font-semibold flex items-center gap-1 text-[var(--color-text)]">
                                                             <Users size={14} weight="fill" />
                                                             {room.workstations !== null && room.workstations > 0
                                                                 ? `${room.seats_available}/${room.workstations}`
@@ -920,10 +813,10 @@ export default function SearchPage() {
                                                         </div>
                                                     </div>
                                                     <div>
-                                                        <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                                                        <div className="text-xs font-semibold mb-0.5 text-[var(--color-text-muted)]">
                                                             Available Until
                                                         </div>
-                                                        <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                                                        <div className="font-semibold text-[var(--color-text)]">
                                                             {formatTime(room.available_until)}
                                                         </div>
                                                     </div>
@@ -933,12 +826,7 @@ export default function SearchPage() {
                                                 <div className="space-y-2">
                                                     <button
                                                         onClick={() => handleSeeOnMap(room.room_number)}
-                                                        className="w-full py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
-                                                        style={{
-                                                            backgroundColor: 'var(--color-bg-muted)',
-                                                            color: 'var(--color-text)',
-                                                            border: '1px solid var(--color-border)',
-                                                        }}
+                                                        className="w-full py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
                                                     >
                                                         <MapTrifold size={16} weight="regular" />
                                                         See on Map
@@ -947,8 +835,7 @@ export default function SearchPage() {
                                                         onClick={() =>
                                                             router.push(`/book?roomId=${room.id}&date=${searchDate}&startTime=${searchTime}&endTime=${endTime}`)
                                                         }
-                                                        className="w-full py-2 px-4 rounded-lg font-bold text-white text-sm transition"
-                                                        style={{ backgroundColor: 'var(--color-primary)' }}
+                                                        className="w-full py-2 px-4 rounded-lg font-bold text-white text-sm transition bg-[var(--color-primary)]"
                                                     >
                                                         Book Space
                                                     </button>

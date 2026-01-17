@@ -171,7 +171,7 @@ export default function SharedBookingPage() {
   if (loading) {
     return (
       <div className="max-w-2xl mx-auto p-8">
-        <p style={{ color: 'var(--color-text-muted)' }}>Loading booking...</p>
+        <p className="text-[var(--color-text-muted)]">Loading booking...</p>
       </div>
     );
   }
@@ -179,10 +179,10 @@ export default function SharedBookingPage() {
   if (error || !booking) {
     return (
       <div className="max-w-2xl mx-auto p-8">
-        <h1 className="text-2xl font-bold mb-3" style={{ color: 'var(--color-text)' }}>
+        <h1 className="text-2xl font-bold mb-3 text-[var(--color-text)]">
           Shared booking not available
         </h1>
-        <p style={{ color: 'var(--color-text-muted)' }}>
+        <p className="text-[var(--color-text-muted)]">
           {error || 'This share link is invalid or has expired.'}
         </p>
       </div>
@@ -196,47 +196,42 @@ export default function SharedBookingPage() {
 
   return (
     <div className="max-w-2xl mx-auto p-8 space-y-6">
-      <div className="p-5 rounded-xl" style={{ backgroundColor: 'var(--color-surface)' }}>
-        <h1 className="text-2xl font-bold mb-2" style={{ color: 'var(--color-text)' }}>
+      <div className="p-5 rounded-xl bg-[var(--color-surface)]">
+        <h1 className="text-2xl font-bold mb-2 text-[var(--color-text)]">
           {booking.room_number}
         </h1>
-        <p style={{ color: 'var(--color-text-muted)' }}>
+        <p className="text-[var(--color-text-muted)]">
           {booking.wing_name ? `${booking.wing_name}, ` : ''}Floor{' '}
           {booking.wing_floor ?? 'N/A'}
         </p>
       </div>
 
-      <div className="p-5 rounded-xl" style={{ backgroundColor: 'var(--color-surface)' }}>
-        <div className="text-sm uppercase tracking-wide mb-2" style={{ color: 'var(--color-text-muted)' }}>
+      <div className="p-5 rounded-xl bg-[var(--color-surface)]">
+        <div className="text-sm uppercase tracking-wide mb-2 text-[var(--color-text-muted)]">
           Booking Details
         </div>
-        <p style={{ color: 'var(--color-text)' }}>
+        <p className="text-[var(--color-text)]">
           {formatDate(booking.start_time)}
         </p>
-        <p style={{ color: 'var(--color-text)' }}>
+        <p className="text-[var(--color-text)]">
           {formatTime(booking.start_time)} - {formatTime(booking.end_time)}
         </p>
-        <p style={{ color: 'var(--color-text-muted)' }}>
+        <p className="text-[var(--color-text-muted)]">
           Type: {booking.booking_type}
         </p>
       </div>
 
-      <div className="p-4 rounded-lg" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
-        <p style={{ color: 'var(--color-text-muted)' }}>
+      <div className="p-4 rounded-lg bg-[var(--color-bg-muted)]">
+        <p className="text-[var(--color-text-muted)]">
           This is a read-only shared booking. You cannot edit or cancel it.
         </p>
       </div>
 
       {availabilityLoading ? (
-        <p style={{ color: 'var(--color-text-muted)' }}>Checking availability...</p>
+        <p className="text-[var(--color-text-muted)]">Checking availability...</p>
       ) : hasUserConflict ? (
         <div
-          className="p-4 rounded-lg border"
-          style={{
-            backgroundColor: 'rgba(239, 68, 68, 0.1)',
-            borderColor: 'rgba(239, 68, 68, 0.4)',
-            color: 'var(--color-text)',
-          }}
+          className="p-4 rounded-lg border bg-[rgba(239,68,68,0.1)] border-[rgba(239,68,68,0.4)] text-[var(--color-text)]"
         >
           {availability?.userConflictMessage ||
             'You already have a booking during this time.'}
@@ -244,19 +239,13 @@ export default function SharedBookingPage() {
       ) : roomHasWorkstations && hasAvailableWorkstations ? (
         <button
           onClick={handleReserve}
-          className="w-full py-3 px-4 rounded-lg font-semibold transition hover:opacity-90"
-          style={{ backgroundColor: 'var(--color-primary)', color: 'white' }}
+          className="w-full py-3 px-4 rounded-lg font-semibold transition hover:opacity-90 bg-[var(--color-primary)] text-white"
         >
           Reserve Workstation
         </button>
       ) : roomHasWorkstations && availability ? (
         <div
-          className="p-4 rounded-lg border"
-          style={{
-            backgroundColor: 'rgba(239, 68, 68, 0.1)',
-            borderColor: 'rgba(239, 68, 68, 0.4)',
-            color: 'var(--color-text)',
-          }}
+          className="p-4 rounded-lg border bg-[rgba(239,68,68,0.1)] border-[rgba(239,68,68,0.4)] text-[var(--color-text)]"
         >
           All workstations are booked for this time. None are available right now.
         </div>

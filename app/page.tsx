@@ -34,9 +34,6 @@ export default function Home() {
       {/* Inner block */}
       <div
         className="min-h-screen w-full md:max-w-4xl md:mx-auto text-center p-8 md:p-12 md:space-y-10 flex flex-col md:justify-center"
-      // style={{
-      //   backgroundColor: 'var(--color-primary)',
-      // }}
       >
         {/* Top icon */}
         <div className="flex justify-center pt-8 pb-4 md:pt-0 md:pb-0">
