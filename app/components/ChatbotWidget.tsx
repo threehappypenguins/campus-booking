@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChatCircleDots, PaperPlaneRight, X } from 'phosphor-react';
 import { fetchWithAuth } from '@/lib/api';
+import { supabase } from '@/lib/supabase';
 
 type ChatRole = 'user' | 'assistant';
 
@@ -60,6 +61,7 @@ export default function ChatbotWidget() {
     },
   ]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isAuthLoading, setIsAuthLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const storageKey = 'spacebook-chatbot-state';
@@ -84,6 +86,23 @@ export default function ChatbotWidget() {
     window.dispatchEvent(
       new CustomEvent('spacebook:open-room-map', { detail: { roomId } })
     );
+  };
+
+  const ensureSession = async () => {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      console.warn('Failed to read session before chat request:', error);
+    }
+    if (data.session) {
+      return data.session;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const { data: retryData, error: retryError } = await supabase.auth.getSession();
+    if (retryError) {
+      console.warn('Failed to read session after retry:', retryError);
+    }
+    return retryData.session ?? null;
   };
 
   const lastUserMessage = useMemo(
@@ -308,6 +327,14 @@ export default function ChatbotWidget() {
     setError(null);
     setInput('');
 
+    setIsAuthLoading(true);
+    const session = await ensureSession();
+    setIsAuthLoading(false);
+    if (!session) {
+      setError('Please sign in to use the assistant.');
+      return;
+    }
+
     const userMessage: ChatMessage = {
       id: createMessageId(),
       role: 'user',
@@ -318,18 +345,39 @@ export default function ChatbotWidget() {
     setIsLoading(true);
 
     try {
-      const response = await fetchWithAuth('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: [...messages, userMessage].map(({ role, content }) => ({
-            role,
-            content,
-          })),
-        }),
+      const requestBody = JSON.stringify({
+        messages: [...messages, userMessage].map(({ role, content }) => ({
+          role,
+          content,
+        })),
       });
 
-      const data: ChatResponse = await response.json();
+      let response: Response | null = null;
+      try {
+        response = await fetchWithAuth('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: requestBody,
+        });
+      } catch (err) {
+        if (err instanceof Error && err.message.includes('Not authenticated')) {
+          setIsAuthLoading(true);
+          const refreshedSession = await ensureSession();
+          setIsAuthLoading(false);
+          if (!refreshedSession) {
+            throw new Error('Please sign in to use the assistant.');
+          }
+          response = await fetchWithAuth('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: requestBody,
+          });
+        } else {
+          throw err;
+        }
+      }
+
+      const data: ChatResponse = await response!.json();
       if (!response.ok) {
         throw new Error(data.reply || 'Unable to reach the assistant right now.');
       }
@@ -481,6 +529,9 @@ export default function ChatbotWidget() {
                 </div>
               </div>
             ))}
+            {isAuthLoading && (
+              <div className="text-xs text-[var(--color-text-muted)]">Reconnecting...</div>
+            )}
             {isLoading && (
               <div className="text-xs text-[var(--color-text-muted)]">
                 Searching for availability…

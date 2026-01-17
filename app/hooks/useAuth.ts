@@ -40,7 +40,18 @@ export function useAuth(options: { redirectIfNotAuth?: boolean; skip?: boolean }
       setIsLoading(false);
 
       if (!sessionUser && redirectIfNotAuth) {
-        router.push(`/login?returnUrl=${encodeURIComponent(pathname)}`);
+        let reasonParam = '';
+        if (typeof window !== 'undefined') {
+          try {
+            if (window.sessionStorage.getItem('spacebook-session-expired')) {
+              window.sessionStorage.removeItem('spacebook-session-expired');
+              reasonParam = '&reason=session-expired';
+            }
+          } catch (error) {
+            console.warn('Failed to read session expiration flag:', error);
+          }
+        }
+        router.push(`/login?returnUrl=${encodeURIComponent(pathname)}${reasonParam}`);
       }
     };
 
