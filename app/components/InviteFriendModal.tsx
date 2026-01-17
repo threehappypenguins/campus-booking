@@ -1,7 +1,7 @@
 'use client';
 
 import { X, Envelope, Link as LinkIcon, Check } from 'phosphor-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { createShareLink, BookingDetails } from '@/lib/bookingEmailHelpers';
 import { fetchWithAuth } from '@/lib/api';
 
@@ -19,6 +19,7 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
   const [success, setSuccess] = useState(false);
   const [showViewOnlyWarning, setShowViewOnlyWarning] = useState(false);
   const [shareToken, setShareToken] = useState<string | null>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!isOpen) {
@@ -27,6 +28,12 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
       setShowViewOnlyWarning(false);
       setError('');
       setSending(false);
+      setEmail('');
+    } else {
+      // Focus the email input when modal opens
+      setTimeout(() => {
+        emailInputRef.current?.focus();
+      }, 100);
     }
   }, [isOpen]);
 
@@ -34,6 +41,8 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
     setCopied(false);
     setSuccess(false);
     setShowViewOnlyWarning(false);
+    setError('');
+    setEmail('');
     setShareToken(null);
     if (typeof window !== 'undefined') {
       const storedToken = window.localStorage.getItem(`shareToken:${booking.bookingId}`);
@@ -152,6 +161,11 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
 
       setSuccess(true);
       setEmail('');
+      
+      // Reset success state after 3 seconds to allow sending multiple invites
+      setTimeout(() => {
+        setSuccess(false);
+      }, 3000);
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Failed to send invite.');
@@ -205,6 +219,7 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
           {/* Email Input */}
           <div className="mb-1">
             <input
+              ref={emailInputRef}
               type="email"
               placeholder="Friend's email"
               value={email}
