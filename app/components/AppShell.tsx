@@ -49,12 +49,10 @@ export default function AppShell({ user, children }: AppShellProps) {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Mobile Navigation - Top (Logo Only) */}
-      <nav 
-        className="md:hidden border-b flex items-center justify-center px-6 py-4 shadow-sm"
-        style={{
-          backgroundColor: isDark ? '#004477' : 'var(--color-primary)',
-          borderColor: 'var(--color-border)',
-        }}
+      <nav
+        className={`md:hidden border-b border-[var(--color-border)] flex items-center justify-center px-6 py-4 shadow-sm ${
+          isDark ? 'bg-[#004477]' : 'bg-[var(--color-primary)]'
+        }`}
       >
         <Image
           src="/logo.png"
@@ -66,12 +64,10 @@ export default function AppShell({ user, children }: AppShellProps) {
       </nav>
 
       {/* Desktop Navigation - Top */}
-      <nav 
-        className="border-b hidden md:flex items-center justify-between px-6 py-4 shadow-sm"
-        style={{
-          backgroundColor: isDark ? '#004477' : 'var(--color-primary)',
-          borderColor: 'var(--color-border)',
-        }}
+      <nav
+        className={`border-b border-[var(--color-border)] hidden md:flex items-center justify-between px-6 py-4 shadow-sm ${
+          isDark ? 'bg-[#004477]' : 'bg-[var(--color-primary)]'
+        }`}
       >
         {/* Logo */}
         <div className="flex items-center gap-3">
@@ -94,22 +90,11 @@ export default function AppShell({ user, children }: AppShellProps) {
                 type="button"
                 key={item.href}
                 onClick={() => !isActive && router.push(item.href)}
-                className="px-4 py-2 rounded-lg transition-all font-medium"
-                style={{
-                  backgroundColor: isActive ? '#1e293b  ' : 'transparent',
-                  color: isActive ? '#ffffff' : '#ffffff',
-                  cursor: isActive ? 'default' : 'pointer',
-                }}
-                onMouseEnter={(e) => {
-                  if (!isActive) {
-                    e.currentTarget.style.backgroundColor = 'var(--color-accent)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!isActive) {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                  }
-                }}
+                className={`px-4 py-2 rounded-lg transition-all font-medium text-white ${
+                  isActive
+                    ? 'bg-slate-800 cursor-default'
+                    : 'bg-transparent hover:bg-[var(--color-accent)] cursor-pointer'
+                }`}
               >
                 {item.label}
               </button>
@@ -119,15 +104,14 @@ export default function AppShell({ user, children }: AppShellProps) {
 
         {/* User Info & Logout */}
         <div className="flex flex-col items-end gap-0.5">
-          <span className="text-sm" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+          <span className="text-sm text-[rgba(255,255,255,0.9)]">
             Logged in as: <span className="text-base font-semibold text-white">{user.email}</span>
           </span>
 
           <button
             type="button"
             onClick={handleLogout}
-            className="text-sm font-medium transition-colors hover:underline mt-1 cursor-pointer"
-            style={{ color: 'rgba(255, 255, 255, 0.9)' }}
+            className="text-sm font-medium transition-colors hover:underline mt-1 cursor-pointer text-[rgba(255,255,255,0.9)]"
           >
             Logout
           </button>
@@ -135,10 +119,7 @@ export default function AppShell({ user, children }: AppShellProps) {
       </nav>
 
       {/* Main Content Area */}
-      <main 
-        className="grow pb-20 md:pb-0"
-        style={{ backgroundColor: 'var(--color-bg-muted)' }}
-      >
+      <main className="grow pb-20 md:pb-0 bg-[var(--color-bg-muted)]">
         {children}
       </main>
 
@@ -171,7 +152,7 @@ export default function AppShell({ user, children }: AppShellProps) {
       </nav>
 
       {/* Desktop Footer */}
-      <footer className="hidden md:block py-4 text-center text-sm border-t border-border-mnav text-(--color-text-muted)" style={{ backgroundColor: 'var(--color-bg)' }}>
+      <footer className="hidden md:block py-4 text-center text-sm border-t border-border-mnav text-(--color-text-muted) bg-[var(--color-bg)]">
         © 2026 Spacebook. All rights reserved.
       </footer>
 

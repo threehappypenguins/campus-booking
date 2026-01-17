@@ -60,15 +60,15 @@ const getRoomTypeLabel = (category: string | null | undefined): string => {
 
 const getHeaderStyle = (variant: BookingVariant) => {
     if (variant === 'active') {
-        return { label: 'ACTIVE NOW', backgroundColor: 'var(--color-success)' };
+        return { label: 'ACTIVE NOW', className: 'bg-[var(--color-success)]' };
     }
     if (variant === 'cancelled') {
-        return { label: 'CANCELLED', backgroundColor: 'var(--color-text-muted)' };
+        return { label: 'CANCELLED', className: 'bg-[var(--color-text-muted)]' };
     }
     if (variant === 'past') {
-        return { label: 'PAST', backgroundColor: 'var(--color-text-muted)' };
+        return { label: 'PAST', className: 'bg-[var(--color-text-muted)]' };
     }
-    return { label: 'UPCOMING', backgroundColor: 'var(--color-primary)' };
+    return { label: 'UPCOMING', className: 'bg-[var(--color-primary)]' };
 };
 
 export default function BookingCard({
@@ -99,43 +99,29 @@ export default function BookingCard({
     const inviteDisabled = booking.status === 'cancelled';
 
     return (
-        <div
-            className="rounded-2xl shadow-md overflow-hidden"
-            style={{
-                backgroundColor: 'var(--color-surface)',
-            }}
-        >
-            <div
-                className="px-4 py-1.5 flex items-center justify-between text-white font-bold"
-                style={{ backgroundColor: headerStyle.backgroundColor }}
-            >
+        <div className="rounded-2xl shadow-md overflow-hidden bg-[var(--color-surface)]">
+            <div className={`px-4 py-1.5 flex items-center justify-between text-white font-bold ${headerStyle.className}`}>
                 <span>{headerStyle.label}</span>
                 <span>{new Date(booking.start_time).toLocaleDateString('en-CA')}</span>
             </div>
 
             <div className="p-3">
-                <div className="flex gap-3 mb-2" style={{ minHeight: '120px', alignItems: 'flex-start' }}>
+                <div className="flex gap-3 mb-2 min-h-[120px] items-start">
                     {variant === 'active' ? (
                         <div
-                            className="w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0"
-                            style={{ backgroundColor: 'var(--color-bg-muted)' }}
+                            className="w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 bg-[var(--color-bg-muted)]"
                         >
                             <div
-                                className="w-12 h-12 rounded-lg flex items-center justify-center"
-                                style={{ backgroundColor: booking.status === 'checked-in' ? 'var(--color-warning)' : 'var(--color-success)' }}
+                                className={`w-12 h-12 rounded-lg flex items-center justify-center text-white ${
+                                    booking.status === 'checked-in'
+                                        ? 'bg-[var(--color-warning)]'
+                                        : 'bg-[var(--color-success)]'
+                                }`}
                             >
                                 {booking.status === 'checked-in' ? (
-                                    <Check size={28} weight="bold" style={{ color: 'white' }} />
+                                    <Check size={28} weight="bold" className="text-white" />
                                 ) : (
-                                    <span
-                                        className="exclamation-pulse"
-                                        style={{
-                                            color: 'white',
-                                            fontSize: '32px',
-                                            fontWeight: 'bold',
-                                            lineHeight: '1',
-                                        }}
-                                    >
+                                    <span className="exclamation-pulse text-[32px] font-bold leading-none text-white">
                                         !
                                     </span>
                                 )}
@@ -143,89 +129,55 @@ export default function BookingCard({
                         </div>
                     ) : (
                         <div
-                            className="flex-shrink-0 rounded-lg flex flex-col items-center justify-center"
-                            style={{
-                                backgroundColor: headerStyle.backgroundColor,
-                                width: '48px',
-                                height: '48px',
-                                minWidth: '48px',
-                                minHeight: '48px',
-                                maxWidth: '48px',
-                                maxHeight: '48px',
-                            }}
+                            className={`flex-shrink-0 rounded-lg flex flex-col items-center justify-center w-12 h-12 min-w-12 min-h-12 max-w-12 max-h-12 ${headerStyle.className}`}
                         >
-                            <div className="text-xs font-bold" style={{ color: 'white' }}>
+                            <div className="text-xs font-bold text-white">
                                 {month}
                             </div>
-                            <div className="text-xl font-bold" style={{ color: 'white', lineHeight: '1' }}>
+                            <div className="text-xl font-bold text-white leading-none">
                                 {day}
                             </div>
                         </div>
                     )}
-                    <div className="flex-1 flex flex-col" style={{ minHeight: '100%' }}>
+                    <div className="flex-1 flex flex-col min-h-full">
                         <div className="flex items-center gap-2 mb-1">
-                            <h3 className="font-bold text-lg" style={{ color: 'var(--color-text)' }}>
+                            <h3 className="font-bold text-lg text-[var(--color-text)]">
                                 {booking.room.room_number}
                             </h3>
                             {booking.status === 'checked-in' && (
                                 <span
-                                    className="px-2 py-0.5 rounded-full text-xs font-semibold"
-                                    style={{
-                                        backgroundColor: 'var(--color-warning)',
-                                        color: 'white',
-                                    }}
+                                    className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--color-warning)] text-white"
                                 >
                                     Checked In
                                 </span>
                             )}
                         </div>
-                        <div className="flex items-center gap-1 text-sm mb-2" style={{ color: 'var(--color-text-muted)' }}>
+                        <div className="flex items-center gap-1 text-sm mb-2 text-[var(--color-text-muted)]">
                             <MapPin size={14} weight="fill" />
                             <span>IT Campus{wingName ? ` • ${wingName}` : ''} • Floor {floor}</span>
                         </div>
-                        <div 
-                            className="flex flex-wrap gap-2"
-                            style={{ minHeight: '32px', marginTop: 'auto' }}
-                        >
+                        <div className="flex flex-wrap gap-2 min-h-[32px] mt-auto">
                             {bookingTypeLabel && (
                                 <div
-                                    className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold"
-                                    style={
+                                    className={`flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold border ${
                                         bookingTypeLabel === 'Private'
-                                            ? {
-                                                  backgroundColor: 'rgba(59, 130, 246, 0.15)',
-                                                  color: '#2563EB',
-                                                  border: '1px solid rgba(59, 130, 246, 0.35)',
-                                              }
-                                            : {
-                                                  backgroundColor: 'rgba(16, 185, 129, 0.15)',
-                                                  color: '#059669',
-                                                  border: '1px solid rgba(16, 185, 129, 0.35)',
-                                              }
-                                    }
+                                            ? 'bg-[rgba(59,130,246,0.15)] text-[#2563EB] border-[rgba(59,130,246,0.35)]'
+                                            : 'bg-[rgba(16,185,129,0.15)] text-[#059669] border-[rgba(16,185,129,0.35)]'
+                                    }`}
                                 >
                                     <span>{bookingTypeLabel}</span>
                                 </div>
                             )}
                             {isProjectRoom && (
                                 <div
-                                    className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold"
-                                    style={{
-                                        backgroundColor: 'rgba(245, 158, 11, 0.15)',
-                                        color: '#D97706',
-                                        border: '1px solid rgba(245, 158, 11, 0.35)',
-                                    }}
+                                    className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold border bg-[rgba(245,158,11,0.15)] text-[#D97706] border-[rgba(245,158,11,0.35)]"
                                 >
                                     <span>Project Room</span>
                                 </div>
                             )}
                             {showCapacity && (
                                 <div
-                                    className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold"
-                                    style={{
-                                        backgroundColor: 'var(--color-bg-muted)',
-                                        color: 'var(--color-text)',
-                                    }}
+                                    className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--color-bg-muted)] text-[var(--color-text)]"
                                 >
                                     <Users size={14} weight="duotone" />
                                     <span>{booking.room.workstations} workstations</span>
@@ -233,11 +185,7 @@ export default function BookingCard({
                             )}
                             {booking.room.is_accessible && (
                                 <div
-                                    className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold"
-                                    style={{
-                                        backgroundColor: 'var(--color-bg-muted)',
-                                        color: 'var(--color-text)',
-                                    }}
+                                    className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--color-bg-muted)] text-[var(--color-text)]"
                                 >
                                     <Wheelchair size={14} weight="duotone" />
                                     <span>Accessible</span>
@@ -245,11 +193,7 @@ export default function BookingCard({
                             )}
                             {booking.room.has_projector && (
                                 <div
-                                    className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold"
-                                    style={{
-                                        backgroundColor: 'var(--color-bg-muted)',
-                                        color: 'var(--color-text)',
-                                    }}
+                                    className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--color-bg-muted)] text-[var(--color-text)]"
                                 >
                                     <ProjectorScreen size={14} weight="duotone" />
                                     <span>Projector</span>
@@ -259,28 +203,28 @@ export default function BookingCard({
                     </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }} className="mb-2">
+                <div className="mb-2 grid grid-cols-2 gap-2">
                     <div>
-                        <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                        <div className="text-xs font-semibold mb-0.5 text-[var(--color-text-muted)]">
                             Time
                         </div>
-                        <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                        <div className="font-semibold text-[var(--color-text)]">
                             {startTime} - {endTime}
                         </div>
                     </div>
                     <div>
-                        <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                        <div className="text-xs font-semibold mb-0.5 text-[var(--color-text-muted)]">
                             Duration
                         </div>
-                        <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                        <div className="font-semibold text-[var(--color-text)]">
                             {duration}
                         </div>
                     </div>
                     <div>
-                        <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                        <div className="text-xs font-semibold mb-0.5 text-[var(--color-text-muted)]">
                             Available Seats
                         </div>
-                        <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
+                        <div className="font-semibold flex items-center gap-1 text-[var(--color-text)]">
                             <Users size={14} weight="fill" />
                             {booking.room.workstations !== null && booking.room.workstations > 0
                                 ? (() => {
@@ -293,25 +237,22 @@ export default function BookingCard({
                         </div>
                     </div>
                     <div>
-                        <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                        <div className="text-xs font-semibold mb-0.5 text-[var(--color-text-muted)]">
                             Room Type
                         </div>
-                        <div className="font-semibold flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
+                        <div className="font-semibold flex items-center gap-1 text-[var(--color-text)]">
                             <Book size={14} weight="fill" />
                             {roomTypeLabel}
                         </div>
                     </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: (onInvite || onReBook || onDelete) ? '1fr 1fr' : '1fr', gap: '0.75rem' }} className="mb-2">
+                <div
+                    className={`mb-2 grid gap-3 ${(onInvite || onReBook || onDelete) ? 'grid-cols-2' : 'grid-cols-1'}`}
+                >
                     <button
                         onClick={() => onSeeOnMap(booking)}
-                        className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
-                        style={{
-                            backgroundColor: 'var(--color-bg-muted)',
-                            color: 'var(--color-text)',
-                            border: '1px solid var(--color-border)',
-                        }}
+                        className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
                     >
                         <PaperPlaneTilt size={16} weight="regular" />
                         See on Map
@@ -324,14 +265,9 @@ export default function BookingCard({
                                 }
                             }}
                             disabled={inviteDisabled}
-                            className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
-                            style={{
-                                backgroundColor: 'var(--color-bg-muted)',
-                                color: inviteDisabled ? 'var(--color-text-muted)' : 'var(--color-text)',
-                                border: '1px solid var(--color-border)',
-                                cursor: inviteDisabled ? 'not-allowed' : 'pointer',
-                                opacity: inviteDisabled ? 0.6 : 1,
-                            }}
+                            className={`py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition bg-[var(--color-bg-muted)] border border-[var(--color-border)] ${
+                                inviteDisabled ? 'text-[var(--color-text-muted)] cursor-not-allowed opacity-60' : 'text-[var(--color-text)]'
+                            }`}
                         >
                             <UserPlus size={16} weight="regular" />
                             Invite Friend
@@ -340,12 +276,7 @@ export default function BookingCard({
                     {onReBook && (
                         <button
                             onClick={() => onReBook(booking)}
-                            className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
-                            style={{
-                                backgroundColor: 'var(--color-bg-muted)',
-                                color: 'var(--color-text)',
-                                border: '1px solid var(--color-border)',
-                            }}
+                            className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
                         >
                             <CalendarCheck size={16} weight="regular" />
                             Re-Book
@@ -355,12 +286,7 @@ export default function BookingCard({
                         <button
                             type="button"
                             onClick={() => onDelete(booking)}
-                            className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition"
-                            style={{
-                                backgroundColor: 'var(--color-error)',
-                                color: 'white',
-                                border: '1px solid var(--color-error)',
-                            }}
+                            className="py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition bg-[var(--color-error)] text-white border border-[var(--color-error)]"
                         >
                             Delete Booking
                         </button>
@@ -371,12 +297,11 @@ export default function BookingCard({
                     <button
                         onClick={() => onCheckIn && onCheckIn(booking)}
                         disabled={!onCheckIn}
-                        className="w-full py-3 rounded-xl font-bold text-white transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                        style={{ 
-                            backgroundColor: booking.status === 'checked-in' 
-                                ? 'var(--color-warning)' 
-                                : 'var(--color-success)' 
-                        }}
+                        className={`w-full py-3 rounded-xl font-bold text-white transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed ${
+                            booking.status === 'checked-in'
+                                ? 'bg-[var(--color-warning)]'
+                                : 'bg-[var(--color-success)]'
+                        }`}
                     >
                         {booking.status === 'checked-in' ? (
                             <SignOut size={20} weight="bold" />
@@ -391,8 +316,7 @@ export default function BookingCard({
                             <button
                                 type="button"
                                 onClick={() => onCancel(booking)}
-                                className="w-full py-3 rounded-xl font-bold text-white transition"
-                                style={{ backgroundColor: 'var(--color-error)' }}
+                                className="w-full py-3 rounded-xl font-bold text-white transition bg-[var(--color-error)]"
                             >
                                 Cancel Booking
                             </button>

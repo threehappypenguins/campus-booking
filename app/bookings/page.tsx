@@ -9,6 +9,7 @@ import InviteModal from '@/app/components/InviteFriendModal';
 import RoomMapModal from '@/app/components/RoomMapModal';
 import { fetchWithAuth } from '@/lib/api';
 import { BUILDING_HOURS } from '@/lib/types';
+import { formatLocalDate, getTodayLocalDate } from '@/lib/date';
 
 interface BookingsData {
   upcoming: Booking[];
@@ -66,7 +67,7 @@ export default function BookingsPage() {
 
   const handleInviteClick = (booking: Booking) => {
     const bookingDate = new Date(booking.start_time);
-    const formattedDate = bookingDate.toISOString().split('T')[0];
+    const formattedDate = formatLocalDate(bookingDate);
     
     setSelectedBooking({
       bookingId: booking.id,
@@ -200,7 +201,7 @@ export default function BookingsPage() {
 
   const handleReBook = (booking: Booking) => {
     const now = new Date();
-    const currentDate = now.toISOString().split('T')[0];
+    const currentDate = getTodayLocalDate();
     const dayOfWeek = now.getDay();
     const hours = BUILDING_HOURS.getHours(dayOfWeek);
     
@@ -244,7 +245,7 @@ export default function BookingsPage() {
             // Move to next day
             const tomorrow = new Date(now);
             tomorrow.setDate(tomorrow.getDate() + 1);
-            targetDate = tomorrow.toISOString().split('T')[0];
+            targetDate = formatLocalDate(tomorrow);
             const tomorrowDayOfWeek = tomorrow.getDay();
             const tomorrowHours = BUILDING_HOURS.getHours(tomorrowDayOfWeek);
             
@@ -259,7 +260,7 @@ export default function BookingsPage() {
                 const futureDayOfWeek = futureDate.getDay();
                 const futureHours = BUILDING_HOURS.getHours(futureDayOfWeek);
                 if (futureHours) {
-                  targetDate = futureDate.toISOString().split('T')[0];
+                  targetDate = formatLocalDate(futureDate);
                   startTime = futureHours.start;
                   endTime = addMinutes(startTime, 60);
                   break;
@@ -271,7 +272,7 @@ export default function BookingsPage() {
           // Past building hours - move to next day
           const tomorrow = new Date(now);
           tomorrow.setDate(tomorrow.getDate() + 1);
-          targetDate = tomorrow.toISOString().split('T')[0];
+          targetDate = formatLocalDate(tomorrow);
           const tomorrowDayOfWeek = tomorrow.getDay();
           const tomorrowHours = BUILDING_HOURS.getHours(tomorrowDayOfWeek);
           
@@ -286,7 +287,7 @@ export default function BookingsPage() {
               const futureDayOfWeek = futureDate.getDay();
               const futureHours = BUILDING_HOURS.getHours(futureDayOfWeek);
               if (futureHours) {
-                targetDate = futureDate.toISOString().split('T')[0];
+                targetDate = formatLocalDate(futureDate);
                 startTime = futureHours.start;
                 endTime = addMinutes(startTime, 60);
                 break;
@@ -304,7 +305,7 @@ export default function BookingsPage() {
           // After closing - move to next day
           const tomorrow = new Date(now);
           tomorrow.setDate(tomorrow.getDate() + 1);
-          targetDate = tomorrow.toISOString().split('T')[0];
+          targetDate = formatLocalDate(tomorrow);
           const tomorrowDayOfWeek = tomorrow.getDay();
           const tomorrowHours = BUILDING_HOURS.getHours(tomorrowDayOfWeek);
           
@@ -319,7 +320,7 @@ export default function BookingsPage() {
               const futureDayOfWeek = futureDate.getDay();
               const futureHours = BUILDING_HOURS.getHours(futureDayOfWeek);
               if (futureHours) {
-                targetDate = futureDate.toISOString().split('T')[0];
+                targetDate = formatLocalDate(futureDate);
                 startTime = futureHours.start;
                 endTime = addMinutes(startTime, 60);
                 break;
@@ -336,7 +337,7 @@ export default function BookingsPage() {
         const futureDayOfWeek = futureDate.getDay();
         const futureHours = BUILDING_HOURS.getHours(futureDayOfWeek);
         if (futureHours) {
-          targetDate = futureDate.toISOString().split('T')[0];
+          targetDate = formatLocalDate(futureDate);
           startTime = futureHours.start;
           endTime = addMinutes(startTime, 60);
           break;
@@ -355,7 +356,7 @@ export default function BookingsPage() {
   };
 
   const handleReBookCancelled = (booking: Booking) => {
-    const bookingDate = new Date(booking.start_time).toISOString().split('T')[0];
+    const bookingDate = formatLocalDate(new Date(booking.start_time));
     const startTime = new Date(booking.start_time).toLocaleTimeString('en-GB', {
       hour: '2-digit',
       minute: '2-digit',
@@ -416,11 +417,11 @@ export default function BookingsPage() {
   const cancelledCount = cancelledBookings.length;
 
   return (
-    <div className="flex flex-col" style={{ backgroundColor: 'var(--color-bg-muted)', margin: -1 }}>
+    <div className="flex flex-col bg-[var(--color-bg-muted)] -m-px">
       {/* Header */}
       <div className="p-4 md:px-8 lg:px-20 xl:px-32 pb-2">
         <div className="mx-auto max-w-6xl">
-          <h1 className="text-2xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>
+          <h1 className="text-2xl font-bold mb-4 text-[var(--color-text)]">
             My Bookings
           </h1>
 
@@ -428,45 +429,41 @@ export default function BookingsPage() {
           <div className="flex gap-2">
             <button
               onClick={() => setActiveTab('all')}
-              className="px-4 py-2 rounded-lg font-semibold transition"
-              style={
+              className={`px-4 py-2 rounded-lg font-semibold transition ${
                 activeTab === 'all'
-                  ? { backgroundColor: 'var(--color-primary)', color: 'white' }
-                  : { backgroundColor: 'transparent', color: 'var(--color-text)' }
-              }
+                  ? 'bg-[var(--color-primary)] text-white'
+                  : 'bg-transparent text-[var(--color-text)]'
+              }`}
             >
               All ({allBookingsCount})
             </button>
             <button
               onClick={() => setActiveTab('upcoming')}
-              className="px-4 py-2 rounded-lg font-semibold transition"
-              style={
+              className={`px-4 py-2 rounded-lg font-semibold transition ${
                 activeTab === 'upcoming'
-                  ? { backgroundColor: 'var(--color-primary)', color: 'white' }
-                  : { backgroundColor: 'transparent', color: 'var(--color-text)' }
-              }
+                  ? 'bg-[var(--color-primary)] text-white'
+                  : 'bg-transparent text-[var(--color-text)]'
+              }`}
             >
               Upcoming ({upcomingCount})
             </button>
             <button
               onClick={() => setActiveTab('past')}
-              className="px-4 py-2 rounded-lg font-semibold transition"
-              style={
+              className={`px-4 py-2 rounded-lg font-semibold transition ${
                 activeTab === 'past'
-                  ? { backgroundColor: 'var(--color-primary)', color: 'white' }
-                  : { backgroundColor: 'transparent', color: 'var(--color-text)' }
-              }
+                  ? 'bg-[var(--color-primary)] text-white'
+                  : 'bg-transparent text-[var(--color-text)]'
+              }`}
             >
               Past ({pastCount})
             </button>
             <button
               onClick={() => setActiveTab('cancelled')}
-              className="px-4 py-2 rounded-lg font-semibold transition"
-              style={
+              className={`px-4 py-2 rounded-lg font-semibold transition ${
                 activeTab === 'cancelled'
-                  ? { backgroundColor: 'var(--color-primary)', color: 'white' }
-                  : { backgroundColor: 'transparent', color: 'var(--color-text)' }
-              }
+                  ? 'bg-[var(--color-primary)] text-white'
+                  : 'bg-transparent text-[var(--color-text)]'
+              }`}
             >
               Cancelled ({cancelledCount})
             </button>
@@ -479,44 +476,39 @@ export default function BookingsPage() {
         <div className="mx-auto max-w-6xl">
         {loading ? (
           <div className="flex items-center justify-center py-12">
-            <p style={{ color: 'var(--color-text-muted)' }}>Loading bookings...</p>
+            <p className="text-[var(--color-text-muted)]">Loading bookings...</p>
           </div>
         ) : error ? (
           <div
-            className="p-4 rounded-lg mb-4 border"
-            style={{
-              backgroundColor: 'rgba(239, 68, 68, 0.1)',
-              borderColor: 'var(--color-error)',
-              color: 'var(--color-error)',
-            }}
+            className="p-4 rounded-lg mb-4 border bg-[rgba(239,68,68,0.1)] border-[var(--color-error)] text-[var(--color-error)]"
           >
             {error}
           </div>
         ) : activeTab === 'all' && activeBookings.length === 0 && upcomingNonCancelled.length === 0 && cancelledBookings.length === 0 && pastNonCancelled.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
-            <Calendar size={48} weight="light" style={{ color: 'var(--color-text-muted)' }} />
-            <p className="mt-4 text-center" style={{ color: 'var(--color-text-muted)' }}>
+            <Calendar size={48} weight="light" className="text-[var(--color-text-muted)]" />
+            <p className="mt-4 text-center text-[var(--color-text-muted)]">
               You don't have any bookings
             </p>
           </div>
         ) : activeTab === 'upcoming' && upcomingNonCancelled.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
-            <Calendar size={48} weight="light" style={{ color: 'var(--color-text-muted)' }} />
-            <p className="mt-4 text-center" style={{ color: 'var(--color-text-muted)' }}>
+            <Calendar size={48} weight="light" className="text-[var(--color-text-muted)]" />
+            <p className="mt-4 text-center text-[var(--color-text-muted)]">
               You don't have any upcoming bookings
             </p>
           </div>
         ) : activeTab === 'past' && pastNonCancelled.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
-            <Calendar size={48} weight="light" style={{ color: 'var(--color-text-muted)' }} />
-            <p className="mt-4 text-center" style={{ color: 'var(--color-text-muted)' }}>
+            <Calendar size={48} weight="light" className="text-[var(--color-text-muted)]" />
+            <p className="mt-4 text-center text-[var(--color-text-muted)]">
               You don't have any past bookings
             </p>
           </div>
         ) : activeTab === 'cancelled' && cancelledBookings.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
-            <Calendar size={48} weight="light" style={{ color: 'var(--color-text-muted)' }} />
-            <p className="mt-4 text-center" style={{ color: 'var(--color-text-muted)' }}>
+            <Calendar size={48} weight="light" className="text-[var(--color-text-muted)]" />
+            <p className="mt-4 text-center text-[var(--color-text-muted)]">
               You don't have any cancelled bookings
             </p>
           </div>
@@ -527,14 +519,11 @@ export default function BookingsPage() {
               <>
                 {activeBookings.length > 0 && (
                   <div>
-                    <h2 className="text-lg font-bold mb-3" style={{ color: 'var(--color-text)' }}>
+                    <h2 className="text-lg font-bold mb-3 text-[var(--color-text)]">
                       Active Now
                     </h2>
                     <div 
-                      className="grid gap-3"
-                      style={{
-                        gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
-                      }}
+                      className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(340px,1fr))]"
                     >
                       {activeBookings.map((booking) => (
                         <BookingCard
@@ -552,14 +541,11 @@ export default function BookingsPage() {
 
                 {upcomingNonCancelled.length > 0 && (
                   <div>
-                    <h2 className="text-lg font-bold mb-3" style={{ color: 'var(--color-text)' }}>
+                    <h2 className="text-lg font-bold mb-3 text-[var(--color-text)]">
                       Upcoming
                     </h2>
                     <div 
-                      className="grid gap-3"
-                      style={{
-                        gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
-                      }}
+                      className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(340px,1fr))]"
                     >
                       {upcomingNonCancelled.map((booking) => (
                         <BookingCard
@@ -577,14 +563,11 @@ export default function BookingsPage() {
 
                 {pastNonCancelled.length > 0 && (
                   <div>
-                    <h2 className="text-lg font-bold mb-3" style={{ color: 'var(--color-text)' }}>
+                    <h2 className="text-lg font-bold mb-3 text-[var(--color-text)]">
                       Past
                     </h2>
                     <div 
-                      className="grid gap-3"
-                      style={{
-                        gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
-                      }}
+                      className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(340px,1fr))]"
                     >
                       {pastNonCancelled.map((booking) => (
                         <BookingCard
@@ -601,14 +584,11 @@ export default function BookingsPage() {
 
                 {cancelledBookings.length > 0 && (
                   <div>
-                    <h2 className="text-lg font-bold mb-3" style={{ color: 'var(--color-text)' }}>
+                    <h2 className="text-lg font-bold mb-3 text-[var(--color-text)]">
                       Cancelled
                     </h2>
                     <div 
-                      className="grid gap-3"
-                      style={{
-                        gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
-                      }}
+                      className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(340px,1fr))]"
                     >
                       {cancelledBookings.map((booking) => (
                         <BookingCard
@@ -629,14 +609,11 @@ export default function BookingsPage() {
             {/* Upcoming Tab - Only future bookings (no active) */}
             {activeTab === 'upcoming' && upcomingNonCancelled.length > 0 && (
               <div>
-                <h2 className="text-lg font-bold mb-3" style={{ color: 'var(--color-text)' }}>
+                <h2 className="text-lg font-bold mb-3 text-[var(--color-text)]">
                   Upcoming
                 </h2>
                 <div 
-                  className="grid gap-3"
-                  style={{
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
-                  }}
+                  className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(340px,1fr))]"
                 >
                   {upcomingNonCancelled.map((booking) => (
                     <BookingCard
@@ -655,14 +632,11 @@ export default function BookingsPage() {
             {/* Past Tab */}
             {activeTab === 'past' && (
               <div>
-                <h2 className="text-lg font-bold mb-3" style={{ color: 'var(--color-text)' }}>
+                <h2 className="text-lg font-bold mb-3 text-[var(--color-text)]">
                   Past
                 </h2>
                 <div 
-                  className="grid gap-3"
-                  style={{
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
-                  }}
+                  className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(340px,1fr))]"
                 >
                   {pastNonCancelled.map((booking) => (
                     <BookingCard
@@ -680,14 +654,11 @@ export default function BookingsPage() {
             {/* Cancelled Tab */}
             {activeTab === 'cancelled' && cancelledBookings.length > 0 && (
               <div>
-                <h2 className="text-lg font-bold mb-3" style={{ color: 'var(--color-text)' }}>
+                <h2 className="text-lg font-bold mb-3 text-[var(--color-text)]">
                   Cancelled
                 </h2>
                 <div 
-                  className="grid gap-3"
-                  style={{
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
-                  }}
+                  className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(340px,1fr))]"
                 >
                   {cancelledBookings.map((booking) => (
                     <BookingCard

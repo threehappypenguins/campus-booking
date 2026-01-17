@@ -185,33 +185,31 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
       {/* Modal */}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
         <div
-          className="w-full max-w-md p-6 rounded-xl shadow-xl pointer-events-auto"
-          style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
+          className="w-full max-w-md p-6 rounded-xl shadow-xl pointer-events-auto bg-[var(--color-surface)] border border-[var(--color-border)]"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-bold" style={{ color: 'var(--color-text)' }}>
+            <h2 className="text-xl font-bold text-[var(--color-text)]">
               Invite Friends
             </h2>
             <button
               onClick={onClose}
-              className="hover:opacity-70 transition"
-              style={{ color: 'var(--color-text-muted)' }}
+              className="hover:opacity-70 transition text-[var(--color-text-muted)]"
             >
               <X size={24} />
             </button>
           </div>
 
           {/* Booking Details */}
-          <div className="mb-4 p-4 rounded-lg" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
-            <div className="font-bold mb-1" style={{ color: 'var(--color-primary)' }}>
+          <div className="mb-4 p-4 rounded-lg bg-[var(--color-bg-muted)]">
+            <div className="font-bold mb-1 text-[var(--color-primary)]">
               {booking.roomNumber}
             </div>
-            <div className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
+            <div className="text-sm text-[var(--color-text-muted)]">
               {booking.date} • {booking.startTime} - {booking.endTime}
             </div>
-            <div className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
+            <div className="text-sm text-[var(--color-text-muted)]">
               {booking.wing}, Floor {booking.floor}
             </div>
           </div>
@@ -224,16 +222,11 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
               placeholder="Friend's email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full p-3 rounded-lg border"
-              style={{
-                backgroundColor: 'var(--color-bg-muted)',
-                borderColor: 'var(--color-border)',
-                color: 'var(--color-text)',
-              }}
+              className="w-full p-3 rounded-lg border bg-[var(--color-bg-muted)] border-[var(--color-border)] text-[var(--color-text)]"
               disabled={sending}
             />
             {error && (
-              <p className="text-sm mt-1" style={{ color: 'var(--color-error)' }}>
+              <p className="text-sm mt-1 text-[var(--color-error)]">
                 {error}
               </p>
             )}
@@ -243,12 +236,7 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
           <div className="space-y-3">
             {showViewOnlyWarning && (
               <div
-                className="text-sm p-3 rounded-lg border"
-                style={{
-                  backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                  borderColor: 'rgba(245, 158, 11, 0.4)',
-                  color: 'var(--color-text)',
-                }}
+                className="text-sm p-3 rounded-lg border bg-[rgba(245,158,11,0.1)] border-[rgba(245,158,11,0.4)] text-[var(--color-text)]"
               >
                 All workstations are currently booked. This invite is for viewing only, and your
                 friend cannot reserve a workstation right now.
@@ -257,23 +245,16 @@ export default function InviteModal({ isOpen, onClose, booking }: InviteModalPro
             <button
               onClick={handleSendEmail}
               disabled={sending}
-              className="w-full py-3 px-4 rounded-lg font-semibold flex items-center justify-center gap-2 transition hover:opacity-80"
-              style={{
-                backgroundColor: 'var(--color-bg-muted)',
-                color: 'var(--color-text)',
-                border: '1px solid var(--color-border)'
-              }}
+              className="w-full py-3 px-4 rounded-lg font-semibold flex items-center justify-center gap-2 transition hover:opacity-80 bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
             >
               <Envelope size={20} />
               {sending ? 'Sending...' : success ? 'Sent!' : 'Send Email'}
             </button>
             <button
               onClick={handleCopyLink}
-              className="w-full py-3 px-4 rounded-lg font-semibold flex items-center justify-center gap-2 transition hover:opacity-90 mt-6"
-              style={{
-                backgroundColor: copied ? '#10B981' : 'var(--color-primary)',
-                color: 'white'
-              }}
+              className={`w-full py-3 px-4 rounded-lg font-semibold flex items-center justify-center gap-2 transition hover:opacity-90 mt-6 text-white ${
+                copied ? 'bg-[#10B981]' : 'bg-[var(--color-primary)]'
+              }`}
             >
               {copied ? (
                 <>

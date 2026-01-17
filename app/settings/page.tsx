@@ -158,17 +158,7 @@ export default function SettingsPage() {
             <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full flex items-center justify-center gap-2 rounded-xl border py-3 font-medium transition-colors"
-                style={{
-                    borderColor: 'var(--color-error)',
-                    color: 'var(--color-error)',
-                }}
-                onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)';
-                }}
-                onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                }}
+                className="w-full flex items-center justify-center gap-2 rounded-xl border py-3 font-medium transition-colors border-[var(--color-error)] text-[var(--color-error)] hover:bg-[rgba(239,68,68,0.1)]"
             >
                 <SignOut size={20} />
                 Log Out
@@ -250,18 +240,15 @@ function ToggleRow({
             <button
                 type="button"
                 onClick={() => setEnabled(!enabled)}
-                className="relative h-6 w-11 rounded-full transition-colors"
-                style={{
-                    backgroundColor: enabled ? 'var(--color-primary)' : '#d1d5db',
-                }}
+                className={`relative h-6 w-11 rounded-full transition-colors ${
+                    enabled ? 'bg-[var(--color-primary)]' : 'bg-[#d1d5db]'
+                }`}
                 aria-pressed={enabled}
             >
                 <span
-                    className="absolute top-1 left-1 h-4 w-4 rounded-full transition-transform"
-                    style={{
-                        backgroundColor: 'white',
-                        transform: enabled ? 'translateX(1.25rem)' : 'translateX(0.25rem)',
-                    }}
+                    className={`absolute top-1 left-1 h-4 w-4 rounded-full bg-white transition-transform ${
+                        enabled ? 'translate-x-5' : 'translate-x-1'
+                    }`}
                 />
             </button>
         </div>
@@ -281,10 +268,7 @@ function ThemeToggleRow() {
                         Dark Mode
                     </span>
                 </div>
-                <div 
-                    className="h-6 w-11 rounded-full"
-                    style={{ backgroundColor: '#d1d5db' }}
-                />
+                <div className="h-6 w-11 rounded-full bg-[#d1d5db]" />
             </div>
         );
     }
@@ -301,17 +285,16 @@ function ThemeToggleRow() {
             <button
                 type="button"
                 onClick={toggleTheme}
-                style={{
-                  backgroundColor: isDark ? 'var(--color-primary)' : '#d1d5db',
-                }}
-                className="relative h-6 w-11 rounded-full transition-colors"
+                className={`relative h-6 w-11 rounded-full transition-colors ${
+                  isDark ? 'bg-[var(--color-primary)]' : 'bg-[#d1d5db]'
+                }`}
                 aria-pressed={isDark}
                 aria-label="Toggle dark mode"
             >
                 <span
-                    className={`absolute top-1 left-1 h-4 w-4 rounded-full bg-white transition-transform
-            ${isDark ? "translate-x-5" : "translate-x-0"}
-          `}
+                    className={`absolute top-1 left-1 h-4 w-4 rounded-full bg-white transition-transform ${
+                        isDark ? 'translate-x-5' : 'translate-x-1'
+                    }`}
                 />
             </button>
         </div>

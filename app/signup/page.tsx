@@ -18,18 +18,12 @@ export default function SignupPage() {
   };
 
   return (
-    <main
-      className="min-h-screen flex flex-col"
-      style={{
-        backgroundColor: 'var(--color-bg-muted)',
-      }}
-    >
+    <main className="min-h-screen flex flex-col bg-[var(--color-bg-muted)]">
       {/* Back button */}
       <div className="p-4">
         <button
           onClick={() => router.push('/')}
-          className="flex items-center gap-2 text-sm font-medium transition-colors hover:opacity-70"
-          style={{ color: 'var(--color-text-muted)' }}
+          className="flex items-center gap-2 text-sm font-medium transition-colors hover:opacity-70 text-[var(--color-text-muted)]"
         >
           <ArrowLeft size={20} weight="regular" />
           <span>Back</span>
@@ -41,10 +35,10 @@ export default function SignupPage() {
         <div className="w-full max-w-md space-y-8">
           {/* Header */}
           <div className="text-center">
-            <h1 className="text-3xl font-bold" style={{ color: 'var(--color-text)' }}>
+            <h1 className="text-3xl font-bold text-[var(--color-text)]">
               Create Account
             </h1>
-            <p className="mt-2 text-sm" style={{ color: 'var(--color-text-muted)' }}>
+            <p className="mt-2 text-sm text-[var(--color-text-muted)]">
               Sign up with your NSCC credentials
             </p>
           </div>
@@ -54,7 +48,7 @@ export default function SignupPage() {
             {/* Name input */}
             <div className="relative">
               <div className="absolute left-4 top-1/2 -translate-y-1/2">
-                <User size={20} weight="regular" style={{ color: 'var(--color-text-muted)' }} />
+                <User size={20} weight="regular" className="text-[var(--color-text-muted)]" />
               </div>
               <input
                 type="text"
@@ -62,20 +56,14 @@ export default function SignupPage() {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="First Name"
                 required
-                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2"
-                style={{
-                  backgroundColor: 'var(--color-bg)',
-                  borderColor: 'var(--color-border)',
-                  color: 'var(--color-text)',
-                  '--tw-ring-color': 'var(--color-primary)',
-                } as React.CSSProperties}
+                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] bg-[var(--color-bg)] border-[var(--color-border)] text-[var(--color-text)]"
               />
             </div>
 
             {/* Email input */}
             <div className="relative">
               <div className="absolute left-4 top-1/2 -translate-y-1/2">
-                <Envelope size={20} weight="regular" style={{ color: 'var(--color-text-muted)' }} />
+                <Envelope size={20} weight="regular" className="text-[var(--color-text-muted)]" />
               </div>
               <input
                 type="email"
@@ -83,20 +71,14 @@ export default function SignupPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="student@nscc.ca"
                 required
-                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2"
-                style={{
-                  backgroundColor: 'var(--color-bg)',
-                  borderColor: 'var(--color-border)',
-                  color: 'var(--color-text)',
-                  '--tw-ring-color': 'var(--color-primary)',
-                } as React.CSSProperties}
+                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] bg-[var(--color-bg)] border-[var(--color-border)] text-[var(--color-text)]"
               />
             </div>
 
             {/* Password input */}
             <div className="relative">
               <div className="absolute left-4 top-1/2 -translate-y-1/2">
-                <LockKey size={20} weight="regular" style={{ color: 'var(--color-text-muted)' }} />
+                <LockKey size={20} weight="regular" className="text-[var(--color-text-muted)]" />
               </div>
               <input
                 type="password"
@@ -104,20 +86,14 @@ export default function SignupPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Password"
                 required
-                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2"
-                style={{
-                  backgroundColor: 'var(--color-bg)',
-                  borderColor: 'var(--color-border)',
-                  color: 'var(--color-text)',
-                  '--tw-ring-color': 'var(--color-primary)',
-                } as React.CSSProperties}
+                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] bg-[var(--color-bg)] border-[var(--color-border)] text-[var(--color-text)]"
               />
             </div>
 
             {/* Confirm Password input */}
             <div className="relative">
               <div className="absolute left-4 top-1/2 -translate-y-1/2">
-                <LockKey size={20} weight="regular" style={{ color: 'var(--color-text-muted)' }} />
+                <LockKey size={20} weight="regular" className="text-[var(--color-text-muted)]" />
               </div>
               <input
                 type="password"
@@ -125,24 +101,14 @@ export default function SignupPage() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Confirm Password"
                 required
-                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2"
-                style={{
-                  backgroundColor: 'var(--color-bg)',
-                  borderColor: 'var(--color-border)',
-                  color: 'var(--color-text)',
-                  '--tw-ring-color': 'var(--color-primary)',
-                } as React.CSSProperties}
+                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] bg-[var(--color-bg)] border-[var(--color-border)] text-[var(--color-text)]"
               />
             </div>
 
             {/* Create account button */}
             <button
               type="submit"
-              className="w-full py-3 rounded-xl font-semibold transition-all hover:shadow-lg hover:scale-[1.02]"
-              style={{
-                backgroundColor: 'var(--color-primary)',
-                color: 'var(--color-bg)',
-              }}
+            className="w-full py-3 rounded-xl font-semibold transition-all hover:shadow-lg hover:scale-[1.02] bg-[var(--color-primary)] text-[var(--color-bg)]"
             >
               Create Account
             </button>
@@ -152,13 +118,12 @@ export default function SignupPage() {
           <div className="space-y-1 -mt-4">
             {/* Sign in link */}
             <div className="text-center">
-              <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
+              <p className="text-sm text-[var(--color-text-muted)]">
                 Already have an account?{' '}
                 <button
                   type="button"
                   onClick={() => router.push('/login')}
-                  className="font-semibold transition-colors hover:underline cursor-pointer"
-                  style={{ color: 'var(--color-primary)' }}
+                  className="font-semibold transition-colors hover:underline cursor-pointer text-[var(--color-primary)]"
                 >
                   Sign in
                 </button>
@@ -167,14 +132,8 @@ export default function SignupPage() {
           </div>
 
           {/* Demo notice */}
-          <div
-            className="p-4 rounded-xl text-center"
-            style={{
-              backgroundColor: 'var(--color-bg)',
-              border: `1px solid var(--color-border)`,
-            }}
-          >
-            <p className="text-sm font-medium" style={{ color: 'var(--color-primary)' }}>
+          <div className="p-4 rounded-xl text-center bg-[var(--color-bg)] border border-[var(--color-border)]">
+            <p className="text-sm font-medium text-[var(--color-primary)]">
               Demo: Use any email to create account
             </p>
           </div>

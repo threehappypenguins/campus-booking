@@ -6,6 +6,7 @@ import { House, Calendar } from 'phosphor-react';
 import { TimeSlot } from '@/lib/types';
 import { BUILDING_HOURS } from '@/lib/types';
 import { timeOverlaps, getDayOfWeek } from '@/lib/availability';
+import { getTodayLocalDate } from '@/lib/date';
 import RoomMapModal from '@/app/components/RoomMapModal';
 import { fetchWithAuth } from '@/lib/api';
 
@@ -48,7 +49,7 @@ const add30Minutes = (time: string): string => {
 };
 
 const isTimeSlotInPast = (date: string, timeSlot: string): boolean => {
-  const today = new Date().toISOString().split('T')[0];
+  const today = getTodayLocalDate();
   if (date > today) return false;
   if (date < today) return true;
   
@@ -118,7 +119,7 @@ function SchedulePageContent() {
   const [showMapModal, setShowMapModal] = useState(false);
   const [mapRoomId, setMapRoomId] = useState<string | null>(null);
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = getTodayLocalDate();
   
   useEffect(() => {
     const params = new URLSearchParams();
@@ -329,19 +330,12 @@ function SchedulePageContent() {
     return rooms.map((room) => (
       <tr key={room.id}>
         <td
-          className="sticky left-0 z-10 py-3 font-semibold border-r border-b px-2 md:px-4"
-          style={{
-            backgroundColor: 'var(--color-surface)',
-            borderColor: 'var(--color-border)',
-            color: 'var(--color-text)',
-            whiteSpace: 'nowrap',
-          }}
+          className="sticky left-0 z-10 py-3 font-semibold border-r border-b px-2 md:px-4 bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-text)] whitespace-nowrap"
         >
           <button
             type="button"
             onClick={() => handleRoomMapOpen(room.id)}
-            className="underline underline-offset-4 hover:opacity-80"
-            style={{ color: 'var(--color-primary)' }}
+            className="underline underline-offset-4 hover:opacity-80 text-[var(--color-primary)]"
           >
             {room.id}
           </button>
@@ -349,22 +343,23 @@ function SchedulePageContent() {
         {timeSlots.map((timeSlot) => {
           const blockState = getBlockState(room, timeSlot);
           const canClick = (blockState.state === 'available' || blockState.state === 'partially_booked') && !blockState.isPast;
+          const blockBgClass =
+            blockState.state === 'class'
+              ? 'bg-[var(--color-primary-dark)]'
+              : blockState.state === 'fully_booked'
+                ? 'bg-[var(--color-error)]'
+                : blockState.state === 'partially_booked'
+                  ? 'bg-[var(--color-warning)]'
+                  : blockState.state === 'unavailable'
+                    ? 'bg-[var(--color-bg-muted)]'
+                    : 'bg-[var(--color-surface)]';
 
           return (
             <td
               key={timeSlot}
-              className={`px-1 py-1 border-r border-b transition ${canClick ? 'cursor-pointer hover:opacity-80' : 'cursor-not-allowed'}`}
-              style={{
-                backgroundColor:
-                  blockState.state === 'class' ? 'var(--color-primary-dark)' :
-                  blockState.state === 'fully_booked' ? 'var(--color-error)' :
-                  blockState.state === 'partially_booked' ? 'var(--color-warning)' :
-                  blockState.state === 'unavailable' ? 'var(--color-bg-muted)' : 'var(--color-surface)',
-                borderColor: 'var(--color-border)',
-                minWidth: '60px',
-                minHeight: '40px',
-                position: 'relative',
-              }}
+              className={`px-1 py-1 border-r border-b transition border-[var(--color-border)] min-w-[60px] min-h-[40px] relative ${blockBgClass} ${
+                canClick ? 'cursor-pointer hover:opacity-80' : 'cursor-not-allowed'
+              }`}
               onClick={() => handleBlockClick(room, timeSlot)}
               title={
                 blockState.isPast ? 'Time has passed' :
@@ -379,12 +374,9 @@ function SchedulePageContent() {
                   <span className="text-white font-bold text-xs">{blockState.availableWorkstations}</span>
                 </div>
               )}
-              {blockState.state !== 'partially_booked' && <div className="w-full h-full" style={{ minHeight: '38px' }}></div>}
+              {blockState.state !== 'partially_booked' && <div className="w-full h-full min-h-[38px]"></div>}
               {blockState.isPast && (
-                <div style={{
-                  position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-                  backgroundColor: 'rgba(0, 0, 0, 0.3)', pointerEvents: 'none',
-                }}></div>
+                <div className="absolute inset-0 bg-[rgba(0,0,0,0.3)] pointer-events-none"></div>
               )}
             </td>
           );
@@ -396,21 +388,21 @@ function SchedulePageContent() {
   const hasAnyRooms = groupedRooms.classrooms.length > 0 || groupedRooms.labs.length > 0 || groupedRooms.projectRooms.length > 0;
 
   return (
-    <div className="p-4 md:p-8" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
+    <div className="p-4 md:p-8 bg-[var(--color-bg-muted)]">
       <div className="max-w-[95vw] mx-auto">
         <div className="mb-8">
-          <h1 className="text-3xl md:text-4xl font-bold mb-2" style={{ color: 'var(--color-primary)' }}>
+          <h1 className="text-3xl md:text-4xl font-bold mb-2 text-[var(--color-primary)]">
             Classroom Schedule
           </h1>
-          <p className="text-base" style={{ color: 'var(--color-text-muted)' }}>
+          <p className="text-base text-[var(--color-text-muted)]">
             View and book available time slots for classrooms, labs, and project rooms
           </p>
         </div>
 
-        <div className="p-6 rounded-xl shadow-lg mb-8" style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
+        <div className="p-6 rounded-xl shadow-lg mb-8 bg-[var(--color-surface)] border border-[var(--color-border)]">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="wing" className="block text-sm font-semibold mb-2" style={{ color: 'var(--color-text)' }}>
+              <label htmlFor="wing" className="block text-sm font-semibold mb-2 text-[var(--color-text)]">
                 <House size={16} className="inline mr-1" />
                 Wing (Required)
               </label>
@@ -422,8 +414,7 @@ function SchedulePageContent() {
                   setWing(nextWing);
                   if (nextWing && (!date || date < today)) handleDateChange(today);
                 }}
-                className="w-full px-4 py-2 rounded-lg border transition"
-                style={{ backgroundColor: 'var(--color-bg)', borderColor: 'var(--color-border)', color: 'var(--color-text)' }}
+                className="w-full px-4 py-2 rounded-lg border transition bg-[var(--color-bg)] border-[var(--color-border)] text-[var(--color-text)]"
               >
                 <option value="">Select a wing</option>
                 {WINGS.map((w) => (
@@ -435,7 +426,7 @@ function SchedulePageContent() {
             </div>
 
             <div>
-              <label htmlFor="date" className="block text-sm font-semibold mb-2" style={{ color: 'var(--color-text)' }}>
+              <label htmlFor="date" className="block text-sm font-semibold mb-2 text-[var(--color-text)]">
                 <Calendar size={16} className="inline mr-1" />
                 Date (Required)
               </label>
@@ -446,18 +437,15 @@ function SchedulePageContent() {
                   value={date}
                   min={today}
                   onChange={(e) => handleDateChange(e.target.value)}
-                  className="w-full px-4 py-2 rounded-lg border transition"
-                  style={{ backgroundColor: 'var(--color-bg)', borderColor: 'var(--color-border)', color: 'var(--color-text)' }}
+                  className="w-full px-4 py-2 rounded-lg border transition bg-[var(--color-bg)] border-[var(--color-border)] text-[var(--color-text)]"
                 />
                 {canGoBack && (
-                  <button type="button" onClick={() => handleDateChange(previousDate)} className="px-3 py-2 rounded-lg border"
-                    style={{ backgroundColor: 'var(--color-bg)', borderColor: 'var(--color-border)', color: 'var(--color-text)' }}>
+                  <button type="button" onClick={() => handleDateChange(previousDate)} className="px-3 py-2 rounded-lg border bg-[var(--color-bg)] border-[var(--color-border)] text-[var(--color-text)]">
                     &lt;
                   </button>
                 )}
                 {date && (
-                  <button type="button" onClick={() => handleDateChange(nextDate)} className="px-3 py-2 rounded-lg border"
-                    style={{ backgroundColor: 'var(--color-bg)', borderColor: 'var(--color-border)', color: 'var(--color-text)' }}>
+                  <button type="button" onClick={() => handleDateChange(nextDate)} className="px-3 py-2 rounded-lg border bg-[var(--color-bg)] border-[var(--color-border)] text-[var(--color-text)]">
                     &gt;
                   </button>
                 )}
@@ -468,42 +456,30 @@ function SchedulePageContent() {
 
         {dateError && (
           <div 
-            className="p-4 rounded-lg mb-6 border"
-            style={{
-              backgroundColor: 'rgba(239, 68, 68, 0.1)',
-              borderColor: 'var(--color-error)',
-              color: 'var(--color-error)',
-            }}
+            className="p-4 rounded-lg mb-6 border bg-[rgba(239,68,68,0.1)] border-[var(--color-error)] text-[var(--color-error)]"
           >
             {dateError}
           </div>
         )}
         {error && (
           <div 
-            className="p-4 rounded-lg mb-6 border"
-            style={{
-              backgroundColor: 'rgba(239, 68, 68, 0.1)',
-              borderColor: 'var(--color-error)',
-              color: 'var(--color-error)',
-            }}
+            className="p-4 rounded-lg mb-6 border bg-[rgba(239,68,68,0.1)] border-[var(--color-error)] text-[var(--color-error)]"
           >
             {error}
           </div>
         )}
 
         {wing && isDateValid && !loading && hasAnyRooms && (
-          <div className="rounded-xl shadow-lg overflow-hidden" style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
+          <div className="rounded-xl shadow-lg overflow-hidden bg-[var(--color-surface)] border border-[var(--color-border)]">
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse" style={{ minWidth: '800px' }}>
+              <table className="w-full border-collapse min-w-[800px]">
                 <thead>
                   <tr>
-                    <th className="sticky left-0 z-10 py-3 text-left font-semibold border-r border-b px-2 md:px-4"
-                      style={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)', color: 'var(--color-text)', whiteSpace: 'nowrap' }}>
+                    <th className="sticky left-0 z-10 py-3 text-left font-semibold border-r border-b px-2 md:px-4 bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-text)] whitespace-nowrap">
                       Room
                     </th>
                     {timeSlots.map((timeSlot) => (
-                      <th key={timeSlot} className="px-3 py-2 text-center text-xs font-semibold border-b border-r"
-                        style={{ backgroundColor: 'var(--color-bg-muted)', borderColor: 'var(--color-border)', color: 'var(--color-text-muted)', minWidth: '60px' }}>
+                      <th key={timeSlot} className="px-3 py-2 text-center text-xs font-semibold border-b border-r bg-[var(--color-bg-muted)] border-[var(--color-border)] text-[var(--color-text-muted)] min-w-[60px]">
                         {formatTime12Hour(timeSlot)}
                       </th>
                     ))}
@@ -513,8 +489,7 @@ function SchedulePageContent() {
                   {groupedRooms.classrooms.length > 0 && (
                     <>
                       <tr>
-                        <td colSpan={timeSlots.length + 1} className="py-2 px-2 md:px-4 font-bold border-b"
-                          style={{ backgroundColor: 'var(--color-bg-muted)', borderColor: 'var(--color-border)', color: 'var(--color-primary)' }}>
+                        <td colSpan={timeSlots.length + 1} className="py-2 px-2 md:px-4 font-bold border-b bg-[var(--color-bg-muted)] border-[var(--color-border)] text-[var(--color-primary)]">
                           Classrooms
                         </td>
                       </tr>
@@ -524,8 +499,7 @@ function SchedulePageContent() {
                   {groupedRooms.labs.length > 0 && (
                     <>
                       <tr>
-                        <td colSpan={timeSlots.length + 1} className="py-2 px-2 md:px-4 font-bold border-b"
-                          style={{ backgroundColor: 'var(--color-bg-muted)', borderColor: 'var(--color-border)', color: 'var(--color-primary)' }}>
+                        <td colSpan={timeSlots.length + 1} className="py-2 px-2 md:px-4 font-bold border-b bg-[var(--color-bg-muted)] border-[var(--color-border)] text-[var(--color-primary)]">
                           Labs
                         </td>
                       </tr>
@@ -535,8 +509,7 @@ function SchedulePageContent() {
                   {groupedRooms.projectRooms.length > 0 && (
                     <>
                       <tr>
-                        <td colSpan={timeSlots.length + 1} className="py-2 px-2 md:px-4 font-bold border-b"
-                          style={{ backgroundColor: 'var(--color-bg-muted)', borderColor: 'var(--color-border)', color: 'var(--color-primary)' }}>
+                        <td colSpan={timeSlots.length + 1} className="py-2 px-2 md:px-4 font-bold border-b bg-[var(--color-bg-muted)] border-[var(--color-border)] text-[var(--color-primary)]">
                           Project Rooms
                         </td>
                       </tr>
@@ -550,40 +523,40 @@ function SchedulePageContent() {
         )}
 
         {loading && (
-          <div className="p-8 rounded-xl text-center" style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-            <p style={{ color: 'var(--color-text-muted)' }}>Loading schedule data...</p>
+          <div className="p-8 rounded-xl text-center bg-[var(--color-surface)] border border-[var(--color-border)]">
+            <p className="text-[var(--color-text-muted)]">Loading schedule data...</p>
           </div>
         )}
 
         {wing && isDateValid && !loading && !hasAnyRooms && (
-          <div className="p-8 rounded-xl text-center" style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-            <p style={{ color: 'var(--color-text-muted)' }}>No rooms found for the selected wing.</p>
+          <div className="p-8 rounded-xl text-center bg-[var(--color-surface)] border border-[var(--color-border)]">
+            <p className="text-[var(--color-text-muted)]">No rooms found for the selected wing.</p>
           </div>
         )}
 
         {wing && isDateValid && !loading && hasAnyRooms && (
-          <div className="mt-6 p-4 rounded-lg" style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
+          <div className="mt-6 p-4 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)]">
             <div className="flex flex-wrap gap-4 items-center">
-              <span className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>Legend:</span>
+              <span className="text-sm font-semibold text-[var(--color-text)]">Legend:</span>
               <div className="flex items-center gap-2">
-                <div className="w-6 h-6 border rounded" style={{ backgroundColor: '#ffffff', borderColor: 'var(--color-border)' }}></div>
-                <span className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Available</span>
+                <div className="w-6 h-6 border rounded bg-white border-[var(--color-border)]"></div>
+                <span className="text-sm text-[var(--color-text-muted)]">Available</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded" style={{ backgroundColor: '#005daa' }}></div>
-                <span className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Class in Progress</span>
+                <div className="w-6 h-6 rounded bg-[#005daa]"></div>
+                <span className="text-sm text-[var(--color-text-muted)]">Class in Progress</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded" style={{ backgroundColor: '#f39c12' }}></div>
-                <span className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Partially Booked</span>
+                <div className="w-6 h-6 rounded bg-[#f39c12]"></div>
+                <span className="text-sm text-[var(--color-text-muted)]">Partially Booked</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded" style={{ backgroundColor: '#e74c3c' }}></div>
-                <span className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Fully Booked</span>
+                <div className="w-6 h-6 rounded bg-[#e74c3c]"></div>
+                <span className="text-sm text-[var(--color-text-muted)]">Fully Booked</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded" style={{ backgroundColor: '#e5e7eb' }}></div>
-                <span className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Unavailable</span>
+                <div className="w-6 h-6 rounded bg-[#e5e7eb]"></div>
+                <span className="text-sm text-[var(--color-text-muted)]">Unavailable</span>
               </div>
             </div>
           </div>
@@ -607,10 +580,10 @@ function SchedulePageContent() {
 export default function SchedulePage() {
   return (
     <Suspense fallback={
-      <main className="min-h-screen p-4 md:p-8" style={{ backgroundColor: 'var(--color-bg-muted)' }}>
+      <main className="min-h-screen p-4 md:p-8 bg-[var(--color-bg-muted)]">
         <div className="max-w-[95vw] mx-auto">
-          <div className="p-8 rounded-xl text-center" style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-            <p style={{ color: 'var(--color-text-muted)' }}>Loading...</p>
+          <div className="p-8 rounded-xl text-center bg-[var(--color-surface)] border border-[var(--color-border)]">
+            <p className="text-[var(--color-text-muted)]">Loading...</p>
           </div>
         </div>
       </main>
