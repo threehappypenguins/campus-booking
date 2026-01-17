@@ -455,7 +455,7 @@ export default function DashboardPage(){
                             />
                         </div>
 
-                        <div className="flex gap-3 mb-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                             <div className="flex items-center gap-3 flex-1">
                                 <Clock size={20} className="text-[var(--color-text-muted)]" />
                                 <select
@@ -483,7 +483,7 @@ export default function DashboardPage(){
                             <select
                                 value={duration}
                                 onChange={(e) => setDuration(e.target.value)}
-                                className="flex-1 outline-none text-base py-2 px-3 rounded-lg bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
+                                className="w-full outline-none text-base py-2 px-3 rounded-lg bg-[var(--color-bg-muted)] text-[var(--color-text)] border border-[var(--color-border)]"
                             >
                                 <option value="0.5">30 minutes</option>
                                 <option value="1">1 hour</option>
