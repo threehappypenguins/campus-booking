@@ -24,6 +24,10 @@ export default function LoginPageContent() {
         if (url) {
             setReturnUrl(url);
         }
+        const reason = safeSearchParams.get('reason');
+        if (reason === 'session-expired') {
+            setError('Your session expired. Please sign in again.');
+        }
     }, [searchParams]);
 
     // TODO: Remove this useEffect because it's for auto login from qr code for hackathon only

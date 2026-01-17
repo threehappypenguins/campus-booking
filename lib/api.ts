@@ -11,6 +11,17 @@ async function clearStaleSession() {
   }
 }
 
+function markSessionExpired() {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.sessionStorage.setItem('spacebook-session-expired', '1');
+  } catch (error) {
+    console.warn('Failed to persist session expiration flag:', error);
+  }
+}
+
 async function refreshAccessToken(): Promise<string | null> {
   if (refreshPromise) {
     return refreshPromise;
@@ -25,6 +36,7 @@ async function refreshAccessToken(): Promise<string | null> {
         message.includes('Invalid Refresh Token') ||
         message.includes('Auth session missing')
       ) {
+        markSessionExpired();
         await clearStaleSession();
       }
       return null;
