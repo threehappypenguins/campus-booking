@@ -14,7 +14,7 @@ const nunito = Nunito({
 });
 
 export const metadata: Metadata = {
-  // metadataBase: new URL("https://spacebook.ca"),
+  metadataBase: new URL("https://spacebook.sarahpoulin.ca"),
   manifest: "/manifest.json",
   title: "Spacebook",
   description:
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     title: "Spacebook",
     description:
       "Find and book spaces at NSCC",
-    // url: "https://spacebook.ca",
+    url: "https://spacebook.sarahpoulin.ca",
     siteName: "Spacebook",
     images: [
       {

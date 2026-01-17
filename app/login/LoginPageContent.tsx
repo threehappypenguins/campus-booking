@@ -15,6 +15,9 @@ export default function LoginPageContent() {
     const [error, setError] = useState('');
     const [returnUrl, setReturnUrl] = useState('/dashboard');
 
+    // TODO: remove this because it's for auto login from qr code for hackathon only
+    const [autoLoginTriggered, setAutoLoginTriggered] = useState(false);
+
     // Get the return URL from query params on mount
     useEffect(() => {
         const url = safeSearchParams.get('returnUrl');
@@ -22,6 +25,15 @@ export default function LoginPageContent() {
             setReturnUrl(url);
         }
     }, [searchParams]);
+
+    // TODO: Remove this useEffect because it's for auto login from qr code for hackathon only
+    useEffect(() => {
+        const emailParam = safeSearchParams.get('username');
+        const passwordParam = safeSearchParams.get('password');
+
+        if (emailParam) setEmail(emailParam);
+        if (passwordParam) setPassword(passwordParam);
+    }, [safeSearchParams]);
 
     useEffect(() => {
         const checkSession = async () => {
@@ -60,12 +72,18 @@ export default function LoginPageContent() {
     };
 
     return (
-        <main className="min-h-screen flex flex-col bg-[var(--color-bg-muted)]">
+        <main
+            className="min-h-screen flex flex-col"
+            style={{
+                backgroundColor: 'var(--color-bg-muted)',
+            }}
+        >
             {/* Back button */}
             <div className="p-4">
                 <button
                     onClick={() => router.push('/')}
-                    className="flex items-center gap-2 text-sm font-medium transition-colors hover:opacity-70 text-[var(--color-text-muted)]"
+                    className="flex items-center gap-2 text-sm font-medium transition-colors hover:opacity-70"
+                    style={{ color: 'var(--color-text-muted)' }}
                 >
                     <ArrowLeft size={20} weight="regular" />
                     <span>Back</span>
@@ -77,10 +95,10 @@ export default function LoginPageContent() {
                 <div className="w-full max-w-md space-y-8">
                     {/* Header */}
                     <div className="text-center">
-                        <h1 className="text-3xl font-bold text-[var(--color-text)]">
+                        <h1 className="text-3xl font-bold" style={{ color: 'var(--color-text)' }}>
                             Welcome Back
                         </h1>
-                        <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+                        <p className="mt-2 text-sm" style={{ color: 'var(--color-text-muted)' }}>
                             Sign in with your NSCC credentials
                         </p>
                     </div>
@@ -90,7 +108,12 @@ export default function LoginPageContent() {
                         {/* Error message */}
                         {error && (
                             <div
-                                className="p-3 rounded-xl text-sm border bg-[rgba(239,68,68,0.1)] text-[var(--color-error)] border-[var(--color-error)]"
+                                className="p-3 rounded-xl text-sm border"
+                                style={{
+                                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                                    color: 'var(--color-error)',
+                                    borderColor: 'var(--color-error)',
+                                }}
                             >
                                 {error}
                             </div>
@@ -99,7 +122,7 @@ export default function LoginPageContent() {
                         {/* Email input */}
                         <div className="relative">
                             <div className="absolute left-4 top-1/2 -translate-y-1/2">
-                                <Envelope size={20} weight="regular" className="text-[var(--color-text-muted)]" />
+                                <Envelope size={20} weight="regular" style={{ color: 'var(--color-text-muted)' }} />
                             </div>
                             <input
                                 type="email"
@@ -107,14 +130,20 @@ export default function LoginPageContent() {
                                 onChange={(e) => setEmail(e.target.value)}
                                 placeholder="student@nscc.ca"
                                 disabled={isLoading}
-                                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:opacity-50 bg-[var(--color-bg)] border-[var(--color-border)] text-[var(--color-text)]"
+                                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 disabled:opacity-50"
+                                style={{
+                                    backgroundColor: 'var(--color-bg)',
+                                    borderColor: 'var(--color-border)',
+                                    color: 'var(--color-text)',
+                                    '--tw-ring-color': 'var(--color-primary)',
+                                } as React.CSSProperties}
                             />
                         </div>
 
                         {/* Password input */}
                         <div className="relative">
                             <div className="absolute left-4 top-1/2 -translate-y-1/2">
-                                <LockKey size={20} weight="regular" className="text-[var(--color-text-muted)]" />
+                                <LockKey size={20} weight="regular" style={{ color: 'var(--color-text-muted)' }} />
                             </div>
                             <input
                                 type="password"
@@ -122,7 +151,13 @@ export default function LoginPageContent() {
                                 onChange={(e) => setPassword(e.target.value)}
                                 placeholder="Password"
                                 disabled={isLoading}
-                                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:opacity-50 bg-[var(--color-bg)] border-[var(--color-border)] text-[var(--color-text)]"
+                                className="w-full pl-12 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 disabled:opacity-50"
+                                style={{
+                                    backgroundColor: 'var(--color-bg)',
+                                    borderColor: 'var(--color-border)',
+                                    color: 'var(--color-text)',
+                                    '--tw-ring-color': 'var(--color-primary)',
+                                } as React.CSSProperties}
                             />
                         </div>
 
@@ -130,7 +165,11 @@ export default function LoginPageContent() {
                         <button
                             type="submit"
                             disabled={isLoading}
-                            className="w-full py-3 rounded-xl font-semibold transition-all hover:shadow-lg hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--color-primary)] text-[var(--color-bg)]"
+                            className="w-full py-3 rounded-xl font-semibold transition-all hover:shadow-lg hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
+                            style={{
+                                backgroundColor: 'var(--color-primary)',
+                                color: 'var(--color-bg)',
+                            }}
                         >
                             {isLoading ? 'Signing In...' : 'Sign In'}
                         </button>
@@ -142,7 +181,8 @@ export default function LoginPageContent() {
                         <div className="text-center">
                             <button
                                 type="button"
-                                className="text-sm font-medium transition-colors hover:underline text-[var(--color-primary)]"
+                                className="text-sm font-medium transition-colors hover:underline"
+                                style={{ color: 'var(--color-primary)' }}
                             >
                                 Forgot your password?
                             </button>
